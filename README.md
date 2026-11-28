@@ -1,5 +1,7 @@
 # SENTINEL
 
+[![CI](https://github.com/wi-abas/SENTINEL/actions/workflows/ci.yml/badge.svg)](https://github.com/wi-abas/SENTINEL/actions/workflows/ci.yml)
+
 A small AI agent harness that asks [Warden](https://github.com/wi-abas/agent-warden)
 before **every** tool call, and runs a tool only if Warden answers exactly `allow`.
 
