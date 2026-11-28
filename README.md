@@ -56,9 +56,21 @@ export WARDEN_ADMIN_KEY=<the admin key from terminal A>
 uv run warden approvals approve <approval id>      # shows the action, asks [y/N]
 ```
 
-Options: `--workspace DIR`, `--warden-url URL` (or `WARDEN_URL`), `--model`,
-`--approval-timeout SECONDS` (default 300), `--max-turns N` (default 30), `--verbose`
-(logs each decision: tool name and decision only, never arguments).
+Options:
+
+| Option | Meaning |
+|---|---|
+| `--workspace DIR` | the only folder the agent may use (default `./workspace`) |
+| `--warden-url URL` | Warden's address (or `WARDEN_URL`; default `http://127.0.0.1:8000`) |
+| `--model ID` | default `claude-opus-5-5` |
+| `--approval-timeout SECONDS` | how long to wait for a human (default 300) |
+| `--max-turns N` | model turns per task (default 30) |
+| `--token-budget N` | stop once N tokens (in + out) were used; checked between model calls |
+| `--dry-run` | ask Warden about every call, run nothing, never wait. Warden still records each question, and a `require_approval` call still creates a pending approval (it expires after 15 minutes; don't approve it unless you want that exact action to be allowed once) |
+| `--verbose` | log each decision: tool name and decision only, never arguments |
+
+At the end SENTINEL prints a one-line summary on stderr: model turns, tool calls that ran
+and that were refused, and tokens used (also how many came from the prompt cache).
 
 Check the policy does what you expect:
 

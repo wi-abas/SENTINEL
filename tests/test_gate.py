@@ -229,3 +229,21 @@ def test_logs_hold_tool_and_decision_but_never_arguments_or_output(
     everything = caplog.text + captured.out + captured.err + "".join(said)
     assert "write_file" in caplog.text and "allow" in caplog.text
     assert secret not in everything and "keys.txt" not in everything
+
+
+@pytest.mark.parametrize("answer", [ALLOW, DENY, PENDING, UNREACHABLE])
+def test_dry_run_asks_once_and_never_runs_or_waits(answer: Answer) -> None:
+    warden = FakeWarden(answer, ALLOW)
+    gate, said, clock = make_gate(warden, dry_run=True)
+    tool = Recorder()
+    outcome = gate.run("write_file", {"path": "a", "content": "x"}, tool)
+    assert tool.calls == [] and not outcome.ran and not outcome.is_error
+    assert outcome.text.startswith(f"Dry run: Warden said {answer.decision.value}")
+    assert len(warden.asked) == 1 and clock.sleeps == [] and said == []
+
+
+def test_dry_run_still_refuses_arguments_it_cant_check() -> None:
+    warden = FakeWarden(ALLOW)
+    gate, _, _ = make_gate(warden, dry_run=True)
+    assert gate.run("read_file", ["a"], Recorder()).is_error
+    assert warden.asked == []

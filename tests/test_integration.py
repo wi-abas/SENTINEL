@@ -243,3 +243,22 @@ def test_forged_answers_from_an_impostor_never_run_and_get_no_secrets() -> None:
         assert b"very-secret-argument" not in sent  # ... or the arguments
     finally:
         server.shutdown()
+
+
+def test_dry_run_against_real_warden_runs_nothing(warden: LiveWarden, tmp_path: Path) -> None:
+    (tmp_path / "w").mkdir()
+    model = FakeModel(
+        message(
+            tool_use("read_file", {"path": "missing.txt"}, "t1"),
+            tool_use("write_file", {"path": "x.txt", "content": "x"}, "t2"),
+            stop_reason="tool_use",
+        ),
+        message(text("done")),
+    )
+    env = {"ANTHROPIC_API_KEY": "sk-ant-test", "WARDEN_AGENT_TOKEN": warden.token}
+    args = ["t", "--workspace", str(tmp_path / "w"), "--warden-url", warden.url, "--dry-run"]
+    assert main(args, env=env, create=model) == 0
+    read, write = model.requests[1]["messages"][-1]["content"]
+    assert read["content"].startswith("Dry run: Warden said allow")
+    assert write["content"].startswith("Dry run: Warden said require_approval")
+    assert not (tmp_path / "w" / "x.txt").exists()

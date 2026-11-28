@@ -53,8 +53,12 @@ class Gate:
         notify: Callable[[str], None] = print,
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.monotonic,
+        dry_run: bool = False,
     ) -> None:
         self.client = client
+        # Dry run: ask Warden once per call, report its answer, never run anything and
+        # never wait for a human.
+        self.dry_run = dry_run
         self.approval_timeout = approval_timeout
         self.poll_seconds = poll_seconds
         self.notify = notify
@@ -69,11 +73,20 @@ class Gate:
             frozen = freeze(arguments)
             if frozen is None:
                 return _refused("tool arguments are not plain JSON values")
-            answer = self.decide(tool, frozen)
+            answer = (
+                self.client.evaluate(tool, frozen) if self.dry_run else self.decide(tool, frozen)
+            )
         except Exception:  # fail closed; the error text could quote arguments
             log.warning("tool=%s decision=deny (the check failed)", tool)
             return _refused("the Warden check failed")
         log.info("tool=%s decision=%s", tool, answer.decision.value)
+        if self.dry_run:
+            return Outcome(
+                ran=False,
+                text=f"Dry run: Warden said {answer.decision.value} ({answer.reason}). "
+                "Nothing was run.",
+                is_error=False,
+            )
         if answer.decision is not Decision.ALLOW:  # only an exact allow runs a tool
             return _refused(f"Warden said {answer.decision.value} ({answer.reason})")
         try:

@@ -47,6 +47,11 @@ def _parser() -> argparse.ArgumentParser:
         type=int,
         help="stop once this many tokens (in + out) were used (checked between model calls)",
     )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="ask Warden about every tool call but run none (no approval waits)",
+    )
     parser.add_argument("--verbose", action="store_true", help="log each Warden decision")
     return parser
 
@@ -91,7 +96,9 @@ def main(
     def say(text: str) -> None:
         print(text, file=sys.stderr, flush=True)
 
-    gate = Gate(warden, approval_timeout=args.approval_timeout, notify=say)
+    gate = Gate(warden, approval_timeout=args.approval_timeout, notify=say, dry_run=args.dry_run)
+    if args.dry_run:
+        say("sentinel: dry run: Warden is asked about every tool call, nothing is run")
     stats = RunStats()
     try:
         answer = run_task(
