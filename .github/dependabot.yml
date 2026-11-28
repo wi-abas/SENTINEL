@@ -1,0 +1,9 @@
+version: 2
+updates:
+  # Keeps the pinned action commits in CI up to date (a pull request per update).
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  # No `uv` entry: Python dependencies need SENTINEL's clone of Warden in vendor/, which
+  # Dependabot's checkout doesn't have. Update them by hand: `uv lock --upgrade`, then the gate.
