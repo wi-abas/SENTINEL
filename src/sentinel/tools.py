@@ -183,6 +183,9 @@ class Workspace:
             timed_out = True
             _kill_group(process.pid)
             process.wait()
+        # Also after a normal exit: nothing the command started in the background may keep
+        # running (or keep the output pipe open).
+        _kill_group(process.pid)
         reader.join(timeout=5)
         output = bytes(captured.kept).decode("utf-8", errors="replace")
         lines = [f"exit code: {process.returncode}"]

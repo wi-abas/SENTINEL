@@ -2,6 +2,7 @@
 
 import os
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -191,6 +192,32 @@ def test_command_timeout_kills_it(tmp_path: Path) -> None:
     out = ws.run_command([PY, "-c", script])
     assert "[killed: no result after 0.5 seconds]" in out and "started" in out
     assert "exit code: -9" in out
+
+
+def test_background_children_are_killed_when_the_command_ends(tmp_path: Path) -> None:
+    ws = Workspace(tmp_path, command_timeout=10)
+    script = (
+        "import subprocess, sys;"
+        "p = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)']);"
+        "print(p.pid)"
+    )
+    started = time.monotonic()
+    out = ws.run_command([PY, "-c", script])
+    assert time.monotonic() - started < 5  # didn't wait for the sleeper's open pipe
+    child = int(out.split("\n")[1])
+    assert _gone(child), "the background child is still running"
+
+
+def _gone(pid: int, wait: float = 3.0) -> bool:
+    """True once `pid` no longer exists (an orphan is reaped by the system)."""
+    deadline = time.monotonic() + wait
+    while time.monotonic() < deadline:
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return True
+        time.sleep(0.05)
+    return False  # pragma: no cover (only when the test fails)
 
 
 def test_command_output_is_capped(tmp_path: Path) -> None:
