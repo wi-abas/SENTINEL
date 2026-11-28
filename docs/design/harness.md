@@ -136,6 +136,16 @@ tool name, the decision and Warden's reason, never arguments, tool output or key
 | **Path tricks** (`../`, absolute paths, symlinks inside the workspace pointing out) | Refused by the file tools, whatever Warden said. |
 | **Runaway commands / huge output** | Timeout with process-group kill; output capped. |
 | **Secrets leaking into logs or child processes** | Not logged; scrubbed from the child environment. |
+| **Secrets reaching the model** **(added)** | SENTINEL's own key and token are replaced with `[redacted]` in every tool result and printed text (`redact.py`). The starter policy denies reading, writing and listing common secret files (`.env`, SSH/GPG keys, `.pem`, `.npmrc`, `.netrc`, `.pypirc`, AWS and git credentials). Neither is complete: other secrets in the workspace still reach the model. |
+| **Hard links and special files** **(added)** | A hard-linked file could also live outside the workspace: refused. Named pipes and devices: refused (opened with `O_NONBLOCK`, so a pipe can't hang the agent). |
+| **Filling the disk** **(added)** | At most 1 MB per write and 50 MB per run. |
+| **An approved command that turns out harmful** **(added)** | `--sandbox docker`: no network, read-only image, no capabilities, resource limits, only the workspace mounted, killed by name on timeout. Background processes of a direct command are killed when it ends. |
+| **More power than the task needs** **(added)** | `--tools read_file,list_dir` offers the model only those tools; others are refused as unknown before Warden is asked. `--dry-run` runs nothing at all. |
+
+**How we know the tests guard these rules (added).** `scripts/mutation_check.py` breaks each
+rule on purpose (run on any decision, skip the frozen copy, follow symlinks, keep the
+network on, let secrets through, ...) in a temporary copy of the project and checks that the
+test suite fails. Every mutant is caught.
 
 ### What it doesn't cover
 
