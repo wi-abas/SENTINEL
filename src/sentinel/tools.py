@@ -101,14 +101,14 @@ class Workspace:
     def read_file(self, path: str) -> str:
         target = self._resolve(path)
         try:
-            fd = os.open(target, os.O_RDONLY | os.O_NOFOLLOW)
+            # O_NONBLOCK: a named pipe would otherwise block the open for ever. It changes
+            # nothing for regular files, and anything else is refused right after.
+            fd = os.open(target, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
         except FileNotFoundError:
             raise ToolError("no such file in the workspace") from None
         except OSError:
             raise ToolError("can't open that file") from None
-        if not stat.S_ISREG(os.fstat(fd).st_mode):
-            os.close(fd)
-            raise ToolError("not a regular file")
+        _only_plain_file(fd)
         with os.fdopen(fd, "rb") as file:
             data = file.read(MAX_READ_BYTES + 1)
         text = data[:MAX_READ_BYTES].decode("utf-8", errors="replace")
@@ -123,14 +123,17 @@ class Workspace:
         if len(data) > MAX_WRITE_BYTES:
             raise ToolError(f"content is larger than {MAX_WRITE_BYTES} bytes")
         target = self._resolve(path, create_parents=True)
-        flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW
+        # No O_TRUNC: check the file first, then empty it (a hard link must stay untouched).
+        flags = os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK
         try:
             fd = os.open(target, flags, 0o644)
         except IsADirectoryError:
             raise ToolError("that path is a folder") from None
         except OSError:
             raise ToolError("can't write that file") from None
+        _only_plain_file(fd)
         with os.fdopen(fd, "wb") as file:
+            file.truncate(0)
             file.write(data)
         return f"wrote {len(data)} bytes"
 
@@ -194,6 +197,19 @@ class Workspace:
         if captured.dropped:
             lines.append(f"[output truncated: {captured.dropped} more bytes not shown]")
         return "\n".join(lines) + "\n" + output
+
+
+def _only_plain_file(fd: int) -> None:
+    """Refuse (and close `fd`) unless it is a regular file with exactly one name. A file
+    with several names (a hard link) may also live outside the workspace, and lstat can't
+    tell which name is the "real" one."""
+    info = os.fstat(fd)
+    if not stat.S_ISREG(info.st_mode):
+        os.close(fd)
+        raise ToolError("not a regular file")
+    if info.st_nlink != 1:
+        os.close(fd)
+        raise ToolError("files with hard links are refused")
 
 
 class _Capture:

@@ -143,6 +143,24 @@ def test_symlink_even_inside_the_workspace_is_refused(ws: Workspace) -> None:
         ws.read_file("alias.txt")
 
 
+def test_hard_link_to_a_file_outside_is_refused(ws: Workspace) -> None:
+    outside = ws.root.parent / "outside.txt"
+    os.link(outside, ws.root / "hard.txt")
+    with pytest.raises(ToolError, match="hard links"):
+        ws.read_file("hard.txt")
+    with pytest.raises(ToolError, match="hard links"):
+        ws.write_file("hard.txt", "overwritten")
+    assert outside.read_text() == "SECRET OUTSIDE"
+
+
+def test_named_pipes_are_refused_without_hanging(ws: Workspace) -> None:
+    os.mkfifo(ws.root / "pipe")
+    with pytest.raises(ToolError, match="not a regular file"):
+        ws.read_file("pipe")
+    with pytest.raises(ToolError):
+        ws.write_file("pipe", "x")
+
+
 def test_listing_marks_symlinks(ws: Workspace) -> None:
     (ws.root / "sub" / "l").symlink_to(ws.root / "notes.txt")
     assert "l@" in ws.list_dir("sub").split("\n")
