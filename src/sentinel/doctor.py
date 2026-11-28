@@ -13,6 +13,26 @@ from warden.client import NOT_PROVEN, ClientConfigError, WardenClient
 from warden.models import Decision
 
 OK, BAD, WARN = "✓", "✗", "!"
+# Warden's own files and common secrets: none of them belong in the agent's workspace.
+RISKY_NAMES = ("warden-agents.json", ".env", "id_rsa", "id_ed25519", ".npmrc", ".netrc")
+RISKY_SUFFIXES = (".hash-key", ".db", ".pem")
+MAX_SCANNED = 20_000  # stop looking after this many entries (a huge workspace)
+
+
+def risky_files(workspace: Path) -> list[str]:
+    """Relative paths of risky files in the workspace (names only, never contents)."""
+    found: list[str] = []
+    for scanned, path in enumerate(workspace.rglob("*")):
+        if scanned >= MAX_SCANNED or len(found) >= 10:
+            break
+        name = path.name.lower()
+        if (
+            name in RISKY_NAMES
+            or name.endswith(RISKY_SUFFIXES)
+            or (name == "policies" and path.is_dir())
+        ):
+            found.append(str(path.relative_to(workspace)))
+    return sorted(found)
 
 
 def doctor(
@@ -38,6 +58,13 @@ def doctor(
 
     if workspace.is_dir():
         report(OK, f"workspace {workspace} exists")
+        risky = risky_files(workspace)
+        if risky:
+            report(
+                WARN,
+                "the workspace holds files the agent shouldn't see (the starter policy denies "
+                f"them, but better keep them elsewhere): {', '.join(risky)}",
+            )
     elif workspace.exists():
         report(BAD, f"workspace {workspace} is not a folder")
     else:

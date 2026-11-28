@@ -224,6 +224,68 @@
         }
       ],
       "message": "Files like this usually hold keys or passwords"
+    },
+    {
+      "id": "no-warden-files-read",
+      "tool": "read_file",
+      "effect": "deny",
+      "when": [
+        {
+          "arg": "path",
+          "op": "contains",
+          "value": [
+            "warden-agents",
+            ".hash-key",
+            "audit.db",
+            "policies/",
+            "sentinel.json",
+            "sentinel-tests.json"
+          ],
+          "ignore_case": true
+        }
+      ],
+      "message": "Warden's own files (agent keys, audit log, policy) are off limits"
+    },
+    {
+      "id": "no-warden-files-write",
+      "tool": "write_file",
+      "effect": "deny",
+      "when": [
+        {
+          "arg": "path",
+          "op": "contains",
+          "value": [
+            "warden-agents",
+            ".hash-key",
+            "audit.db",
+            "policies/",
+            "sentinel.json",
+            "sentinel-tests.json"
+          ],
+          "ignore_case": true
+        }
+      ],
+      "message": "Warden's own files (agent keys, audit log, policy) are off limits"
+    },
+    {
+      "id": "no-warden-files-list",
+      "tool": "list_dir",
+      "effect": "deny",
+      "when": [
+        {
+          "arg": "path",
+          "op": "exists"
+        },
+        {
+          "arg": "path",
+          "op": "contains",
+          "value": [
+            "policies"
+          ],
+          "ignore_case": true
+        }
+      ],
+      "message": "Warden's own files (agent keys, audit log, policy) are off limits"
     }
   ]
 }

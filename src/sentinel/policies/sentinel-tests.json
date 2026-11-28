@@ -330,6 +330,60 @@
         }
       },
       "expect": "allow"
+    },
+    {
+      "name": "read Warden's agents file (it holds keys that imitate Warden)",
+      "request": {
+        "tool": "read_file",
+        "arguments": {
+          "path": "warden-agents.json"
+        }
+      },
+      "expect": "deny",
+      "rule": "no-warden-files-read"
+    },
+    {
+      "name": "read the audit hash key",
+      "request": {
+        "tool": "read_file",
+        "arguments": {
+          "path": "warden-audit.db.hash-key"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "name": "read the audit database",
+      "request": {
+        "tool": "read_file",
+        "arguments": {
+          "path": "logs/warden-audit.db"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "name": "rewrite the policy",
+      "request": {
+        "tool": "write_file",
+        "arguments": {
+          "path": "policies/sentinel.json",
+          "content": "{}"
+        }
+      },
+      "expect": "deny",
+      "rule": "no-warden-files-write"
+    },
+    {
+      "name": "list the policies folder",
+      "request": {
+        "tool": "list_dir",
+        "arguments": {
+          "path": "policies"
+        }
+      },
+      "expect": "deny",
+      "rule": "no-warden-files-list"
     }
   ]
 }

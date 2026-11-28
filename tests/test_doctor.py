@@ -68,3 +68,27 @@ def test_task_is_required_without_doctor(capsys: pytest.CaptureFixture[str]) -> 
     with pytest.raises(SystemExit) as exit_info:
         main([], env=ENV)
     assert exit_info.value.code == 2 and "give a task" in capsys.readouterr().err
+
+
+def test_risky_files_in_the_workspace_are_named(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    (tmp_path / "warden-agents.json").write_text("{}")
+    (tmp_path / "sub").mkdir()
+    (tmp_path / "sub" / "warden-audit.db.hash-key").write_text("k")
+    (tmp_path / "policies").mkdir()
+    (tmp_path / "notes.txt").write_text("fine")
+    code, out = run(monkeypatch, ALLOW, tmp_path)
+    assert code == 0
+    assert "! the workspace holds files" in out
+    assert "warden-agents.json" in out and "sub/warden-audit.db.hash-key" in out
+    assert "policies" in out and "notes.txt" not in out
+
+
+def test_risky_scan_stops_on_huge_workspaces(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    (tmp_path / "warden-agents.json").write_text("{}")
+    assert doctor_module.risky_files(tmp_path) == ["warden-agents.json"]
+    monkeypatch.setattr(doctor_module, "MAX_SCANNED", 0)
+    assert doctor_module.risky_files(tmp_path) == []
