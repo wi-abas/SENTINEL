@@ -36,6 +36,7 @@ dependency:
 git clone https://github.com/wi-abas/agent-warden vendor/agent-warden
 git -C vendor/agent-warden checkout --detach 4783fe5   # the commit SENTINEL was tested with
 uv sync
+uv run sentinel --init      # writes policies/sentinel.json (+ its tests) and workspace/
 
 # 1. Create an agent token for SENTINEL (printed once; warden-agents.json is git-ignored)
 uv run warden agent add sentinel --agents warden-agents.json
@@ -48,7 +49,7 @@ WARDEN_ADMIN_KEY=$WARDEN_ADMIN_KEY uv run warden serve \
 # 3. Terminal B: run the agent (keys only in the environment, never in a file)
 export ANTHROPIC_API_KEY=sk-ant-...
 export WARDEN_AGENT_TOKEN=wdn_...        # from step 1
-mkdir -p workspace && echo "Buy milk. Call Sam." > workspace/notes.txt
+echo "Buy milk. Call Sam." > workspace/notes.txt
 uv run sentinel --doctor          # checks secrets, workspace, Warden (no model call, free)
 uv run sentinel "Summarise notes.txt into summary.md"
 
@@ -92,8 +93,9 @@ uv run warden test policies/sentinel-tests.json
 | `src/sentinel/doctor.py` | `sentinel --doctor`: setup checks, one harmless question to Warden |
 | `src/sentinel/runlog.py` | `--log-file`: one JSON line per tool call, no arguments |
 | `src/sentinel/tools.py` | the four tools, confined to the workspace; bounded commands |
-| `policies/sentinel.json` | starter Warden policy (default deny) |
-| `policies/sentinel-tests.json` | `warden test` cases for it |
+| `src/sentinel/policies/sentinel.json` | starter Warden policy (default deny); `sentinel --init` copies it to `./policies/` |
+| `src/sentinel/policies/sentinel-tests.json` | `warden test` cases for it |
+| `src/sentinel/init.py` | `sentinel --init` |
 | `docs/design/harness.md` | design, threat model, what it doesn't cover |
 
 ## Development

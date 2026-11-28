@@ -24,7 +24,7 @@ from sentinel.gate import Gate
 from sentinel.tools import Workspace
 from tests.helpers import FakeModel, Recorder, message, text, tool_use
 
-POLICY = Path(__file__).parent.parent / "policies" / "sentinel.json"
+POLICY = Path(__file__).parent.parent / "src" / "sentinel" / "policies" / "sentinel.json"
 WARDEN = str(Path(sys.executable).parent / "warden")
 # Plain HTTP for the admin calls in these tests only: never through a proxy.
 OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))

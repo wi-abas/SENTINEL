@@ -9,7 +9,6 @@
 *.hash-key
 warden-agents.json
 *agents*.json
-!policies/*.json
 secrets/
 
 # --- Warden's audit database (it holds action hashes and approval state) ----------------
@@ -25,6 +24,9 @@ MORNING.md
 workspace/
 *.log
 *.jsonl
+
+# --- Created by `sentinel --init` in this repo (the source is src/sentinel/policies/) --
+/policies/
 
 # --- SENTINEL's own clone of Warden (see README: clone it into vendor/) -----------------
 vendor/

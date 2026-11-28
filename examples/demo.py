@@ -4,7 +4,7 @@
 
 What happens:
 1. A real `warden serve` starts on a free local port, with a temporary agents file, audit
-   database and SENTINEL's policy (policies/sentinel.json).
+   database and SENTINEL's policy (src/sentinel/policies/sentinel.json).
 2. A pretend model (a fixed script, no API call) asks for tool calls: list the folder, read
    a file, read /etc/passwd, escape with ../, read a .env file, and write a summary.
 3. Every call goes through SENTINEL's real gate and Warden's real answer.
@@ -37,7 +37,7 @@ from sentinel.gate import Gate
 from sentinel.tools import Workspace
 
 ROOT = Path(__file__).resolve().parent.parent
-POLICY = ROOT / "policies" / "sentinel.json"
+POLICY = ROOT / "src" / "sentinel" / "policies" / "sentinel.json"
 WARDEN = str(Path(sys.executable).parent / "warden")
 OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # never a proxy
 

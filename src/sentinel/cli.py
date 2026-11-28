@@ -18,6 +18,7 @@ from warden.client import DEFAULT_URL, ClientConfigError, WardenClient
 from sentinel.agent import DEFAULT_MODEL, MAX_TURNS, CreateMessage, RunStats, run_task
 from sentinel.doctor import doctor
 from sentinel.gate import APPROVAL_TIMEOUT, Gate
+from sentinel.init import init
 from sentinel.runlog import RunLog
 from sentinel.tools import Workspace
 
@@ -30,6 +31,11 @@ def _parser() -> argparse.ArgumentParser:
         description="Run an AI agent whose every tool call is checked by Warden.",
     )
     parser.add_argument("task", nargs="?", help="what the agent should do")
+    parser.add_argument(
+        "--init",
+        action="store_true",
+        help="write the starter policy into ./policies/ and create the workspace folder",
+    )
     parser.add_argument(
         "--doctor",
         action="store_true",
@@ -81,6 +87,8 @@ def main(
     args = parser.parse_args(argv)
     env = os.environ if env is None else env
     url = args.warden_url or env.get("WARDEN_URL") or DEFAULT_URL
+    if args.init:
+        return init(Path.cwd(), Path(args.workspace))
     if args.doctor:
         return doctor(env, url, Path(args.workspace))
     if not args.task:
