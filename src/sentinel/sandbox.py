@@ -65,6 +65,21 @@ class DockerSandbox:
         ]  # fmt: skip
         return wrapped, name
 
+    def running(self) -> bool:
+        """True if `docker info` works (the client is installed and the daemon answers)."""
+        try:
+            result = subprocess.run(  # noqa: S603 (fixed argv)
+                [self.docker, "info"],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=20,
+                check=False,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            return False
+        return result.returncode == 0
+
     def kill(self, name: str, env: dict[str, str]) -> None:
         """Best effort: stop the container (it may already be gone)."""
         try:

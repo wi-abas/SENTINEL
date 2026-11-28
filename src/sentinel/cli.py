@@ -121,6 +121,10 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _sandbox(args: argparse.Namespace) -> DockerSandbox | None:
+    return DockerSandbox(image=args.sandbox_image) if args.sandbox == "docker" else None
+
+
 def _anthropic_create(api_key: str) -> CreateMessage:  # pragma: no cover (network)
     return anthropic.Anthropic(api_key=api_key).beta.messages.create
 
@@ -148,7 +152,7 @@ def main(
     if args.init:
         return init(Path.cwd(), Path(args.workspace))
     if args.doctor:
-        return doctor(env, url, Path(args.workspace))
+        return doctor(env, url, Path(args.workspace), sandbox=_sandbox(args))
     if not args.task:
         parser.error('give a task, e.g. sentinel "summarise notes.txt" (or --doctor)')
     missing = [name for name in REQUIRED_ENV if not env.get(name)]
@@ -170,9 +174,12 @@ def main(
         print(f"sentinel: {exc}", file=sys.stderr)
         return 2
     root = Path(args.workspace)
-    root.mkdir(exist_ok=True)
-    sandbox = DockerSandbox(image=args.sandbox_image) if args.sandbox == "docker" else None
-    workspace = Workspace(root, sandbox=sandbox, command_timeout=args.command_timeout)
+    try:
+        root.mkdir(exist_ok=True)
+        workspace = Workspace(root, sandbox=_sandbox(args), command_timeout=args.command_timeout)
+    except (OSError, ValueError):
+        print(f"sentinel: the workspace {root} must be a folder", file=sys.stderr)
+        return 2
 
     def say(text: str) -> None:  # everything printed may contain model text: make it inert
         print(terminal_safe(text), file=sys.stderr, flush=True)

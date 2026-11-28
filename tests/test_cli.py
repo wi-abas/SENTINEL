@@ -133,3 +133,12 @@ def test_tools_flag(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
         with pytest.raises(SystemExit):
             main(["x", "--tools", bad], env=ENV, create=FakeModel())
     assert "choose from read_file" in capsys.readouterr().err
+
+
+def test_a_workspace_that_is_a_file_is_refused(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (tmp_path / "file").write_text("x")
+    args = ["x", "--workspace", str(tmp_path / "file")]
+    assert main(args, env=ENV, create=FakeModel()) == 2
+    assert "must be a folder" in capsys.readouterr().err

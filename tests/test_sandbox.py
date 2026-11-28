@@ -141,3 +141,32 @@ def test_real_docker_has_no_network_and_sees_only_the_workspace(
     )
     out = ws.run_command(["python", "-c", script])
     assert "['inside.txt']" in out and "no network" in out and "NETWORK" not in out
+
+
+def test_running_checks_docker_info(fake: tuple[DockerSandbox, Path], tmp_path: Path) -> None:
+    sandbox, log = fake
+    assert sandbox.running()
+    assert calls(log)[0]["argv"] == ["info"]
+    assert not DockerSandbox(docker=str(tmp_path / "no-docker")).running()
+    failing = tmp_path / "failing-docker"
+    failing.write_text(f"#!{sys.executable}\nimport sys\nsys.exit(1)\n")
+    failing.chmod(0o755)
+    assert not DockerSandbox(docker=str(failing)).running()
+
+
+def test_doctor_reports_docker(fake: tuple[DockerSandbox, Path], tmp_path: Path) -> None:
+    from sentinel.doctor import doctor
+
+    sandbox, _ = fake
+    lines: list[str] = []
+    doctor({}, "http://127.0.0.1:9", tmp_path, sandbox=sandbox, say=lines.append)
+    assert any(line.startswith("✓ Docker is running") for line in lines)
+    lines.clear()
+    missing = DockerSandbox(docker=str(tmp_path / "no-docker"))
+    assert doctor({}, "http://127.0.0.1:9", tmp_path, sandbox=missing, say=lines.append) == 1
+    assert any("Docker isn't installed or isn't running" in line for line in lines)
+
+
+def test_cli_doctor_with_sandbox(tmp_path: Path) -> None:
+    args = ["--doctor", "--sandbox", "docker", "--workspace", str(tmp_path)]
+    assert main(args, env={}) == 1  # no secrets; Docker state doesn't matter here

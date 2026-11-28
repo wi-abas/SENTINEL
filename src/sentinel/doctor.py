@@ -12,6 +12,8 @@ from pathlib import Path
 from warden.client import NOT_PROVEN, ClientConfigError, WardenClient
 from warden.models import Decision
 
+from sentinel.sandbox import DockerSandbox
+
 OK, BAD, WARN = "✓", "✗", "!"
 # Warden's own files and common secrets: none of them belong in the agent's workspace.
 RISKY_NAMES = ("warden-agents.json", ".env", "id_rsa", "id_ed25519", ".npmrc", ".netrc")
@@ -40,6 +42,7 @@ def doctor(
     url: str,
     workspace: Path,
     *,
+    sandbox: DockerSandbox | None = None,
     say: Callable[[str], None] = print,
 ) -> int:
     """Print one line per check; return 0 if nothing is broken, else 1."""
@@ -69,6 +72,12 @@ def doctor(
         report(BAD, f"workspace {workspace} is not a folder")
     else:
         report(WARN, f"workspace {workspace} doesn't exist yet (it is created on the first run)")
+
+    if sandbox is not None:
+        if sandbox.running():
+            report(OK, f"Docker is running (commands will run in {sandbox.image})")
+        else:
+            report(BAD, "--sandbox docker, but Docker isn't installed or isn't running")
 
     token = env.get("WARDEN_AGENT_TOKEN")
     if not token:
