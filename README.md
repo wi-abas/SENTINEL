@@ -15,7 +15,9 @@ sentinel "summarise notes.txt into summary.md"
 > in a locked-down container instead. Read [docs/design/harness.md](docs/design/harness.md)
 > for what SENTINEL protects against and what it doesn't.
 
-New to this? Start with [docs/usage.md](docs/usage.md).
+New to this? Start with [docs/usage.md](docs/usage.md). Want to see it work first, without
+an API key? After the clone and `uv sync` below, run `uv run python examples/demo.py`: a
+scripted model against a real Warden, and you approve the write.
 
 ## Tools
 
@@ -107,6 +109,8 @@ uv run warden test policies/sentinel-tests.json
 | `src/sentinel/policies/sentinel.json` | starter Warden policy (default deny); `sentinel --init` copies it to `./policies/` |
 | `src/sentinel/policies/sentinel-tests.json` | `warden test` cases for it |
 | `src/sentinel/init.py` | `sentinel --init` |
+| `examples/demo.py` | the no-API-key demo (scripted model, real Warden, you approve) |
+| `scripts/mutation_check.py` | breaks each security rule on purpose and checks a test notices |
 | `docs/usage.md` | beginner's guide: the ideas, a first run, changing the policy, troubleshooting |
 | `docs/design/harness.md` | design, threat model, what it doesn't cover |
 
@@ -117,7 +121,14 @@ uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pyt
 ```
 
 Tests never use the network: the model is scripted. The integration tests start a real
-`warden serve` on 127.0.0.1 with a temporary agents file and database. Coverage gate: 95%.
+`warden serve` on 127.0.0.1 with a temporary agents file and database. Property tests
+(Hypothesis) throw thousands of generated paths at the workspace checks. Coverage gate: 95%.
+
+```sh
+uv run python scripts/mutation_check.py   # ~10 min: every deliberately broken rule must fail a test
+```
+
+CI runs the gate on Python 3.12, 3.13 and 3.14 for every push, and the mutation check weekly.
 
 If you ever publish this: the name `sentinel` is almost certainly taken on PyPI; use an
 install name like `sentinel-agent` and keep `sentinel` as the command.

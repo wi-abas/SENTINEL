@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false  # show every Python version's result
       matrix:
-        python: ["3.12", "3.13"]
+        python: ["3.12", "3.13", "3.14"]
     name: check (Python ${{ matrix.python }})
     env:
       # The Warden commit SENTINEL is tested with (README: "SENTINEL's own copy of Warden").
