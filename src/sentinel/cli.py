@@ -18,6 +18,7 @@ from warden.client import DEFAULT_URL, ClientConfigError, WardenClient
 from sentinel.agent import DEFAULT_MODEL, MAX_TURNS, CreateMessage, RunStats, run_task
 from sentinel.doctor import doctor
 from sentinel.gate import APPROVAL_TIMEOUT, Gate
+from sentinel.runlog import RunLog
 from sentinel.tools import Workspace
 
 REQUIRED_ENV = ("ANTHROPIC_API_KEY", "WARDEN_AGENT_TOKEN")
@@ -57,6 +58,10 @@ def _parser() -> argparse.ArgumentParser:
         "--dry-run",
         action="store_true",
         help="ask Warden about every tool call but run none (no approval waits)",
+    )
+    parser.add_argument(
+        "--log-file",
+        help="append one JSON line per tool call (tool, decision, ran; never arguments)",
     )
     parser.add_argument("--verbose", action="store_true", help="log each Warden decision")
     return parser
@@ -105,7 +110,18 @@ def main(
     def say(text: str) -> None:
         print(text, file=sys.stderr, flush=True)
 
-    gate = Gate(warden, approval_timeout=args.approval_timeout, notify=say, dry_run=args.dry_run)
+    try:
+        run_log = RunLog(Path(args.log_file), dry_run=args.dry_run) if args.log_file else None
+    except OSError as exc:
+        print(f"sentinel: can't write the log file ({exc.strerror})", file=sys.stderr)
+        return 2
+    gate = Gate(
+        warden,
+        approval_timeout=args.approval_timeout,
+        notify=say,
+        dry_run=args.dry_run,
+        record=run_log.write if run_log else None,
+    )
     if args.dry_run:
         say("sentinel: dry run: Warden is asked about every tool call, nothing is run")
     stats = RunStats()

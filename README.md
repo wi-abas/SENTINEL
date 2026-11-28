@@ -68,6 +68,8 @@ Options:
 | `--max-turns N` | model turns per task (default 30) |
 | `--token-budget N` | stop once N tokens (in + out) were used; checked between model calls |
 | `--dry-run` | ask Warden about every call, run nothing, never wait. Warden still records each question, and a `require_approval` call still creates a pending approval (it expires after 15 minutes; don't approve it unless you want that exact action to be allowed once) |
+| `--log-file FILE` | append one JSON line per tool call: time, tool, decision, whether it ran, and Warden's `action_hash` (to find the row in Warden's audit log). Never arguments or output. Mode 600 |
+| `--doctor` | check the setup without calling the model |
 | `--verbose` | log each decision: tool name and decision only, never arguments |
 
 At the end SENTINEL prints a one-line summary on stderr: model turns, tool calls that ran
@@ -88,6 +90,7 @@ uv run warden test policies/sentinel-tests.json
 | `src/sentinel/agent.py` | the model loop: model proposes tool calls, results go back |
 | `src/sentinel/gate.py` | the checkpoint: freeze arguments, ask Warden, wait for approval, run only on allow |
 | `src/sentinel/doctor.py` | `sentinel --doctor`: setup checks, one harmless question to Warden |
+| `src/sentinel/runlog.py` | `--log-file`: one JSON line per tool call, no arguments |
 | `src/sentinel/tools.py` | the four tools, confined to the workspace; bounded commands |
 | `policies/sentinel.json` | starter Warden policy (default deny) |
 | `policies/sentinel-tests.json` | `warden test` cases for it |

@@ -37,10 +37,20 @@ class Outcome:
     ran: bool  # True only if the tool function was called
     text: str
     is_error: bool
+    # For the run log: Warden's decision ("not_asked" if refused before asking, "error" if
+    # the check failed) and Warden's action_hash (a keyed hash; arguments can't be read back).
+    decision: str = "not_asked"
+    action_hash: str | None = None
 
 
-def _refused(reason: str) -> Outcome:
-    return Outcome(ran=False, text=f"Not allowed: {reason}. The tool did not run.", is_error=True)
+def _refused(reason: str, answer: Answer | None = None, decision: str = "not_asked") -> Outcome:
+    return Outcome(
+        ran=False,
+        text=f"Not allowed: {reason}. The tool did not run.",
+        is_error=True,
+        decision=answer.decision.value if answer else decision,
+        action_hash=answer.action_hash if answer else None,
+    )
 
 
 class Gate:
@@ -54,8 +64,10 @@ class Gate:
         sleep: Callable[[float], None] = time.sleep,
         clock: Callable[[], float] = time.monotonic,
         dry_run: bool = False,
+        record: Callable[[str, Outcome], None] | None = None,
     ) -> None:
         self.client = client
+        self.record = record  # called once per tool call, e.g. RunLog.write
         # Dry run: ask Warden once per call, report its answer, never run anything and
         # never wait for a human.
         self.dry_run = dry_run
@@ -67,6 +79,12 @@ class Gate:
 
     def run(self, tool: str, arguments: object, fn: Callable[..., str]) -> Outcome:
         """Ask Warden about `tool` with `arguments`; call fn(**frozen copy) only on allow."""
+        outcome = self._run(tool, arguments, fn)
+        if self.record is not None:
+            self.record(tool, outcome)
+        return outcome
+
+    def _run(self, tool: str, arguments: object, fn: Callable[..., str]) -> Outcome:
         try:
             if not isinstance(arguments, dict):
                 return _refused("tool arguments must be an object")
@@ -78,7 +96,7 @@ class Gate:
             )
         except Exception:  # fail closed; the error text could quote arguments
             log.warning("tool=%s decision=deny (the check failed)", tool)
-            return _refused("the Warden check failed")
+            return _refused("the Warden check failed", decision="error")
         log.info("tool=%s decision=%s", tool, answer.decision.value)
         if self.dry_run:
             return Outcome(
@@ -86,19 +104,20 @@ class Gate:
                 text=f"Dry run: Warden said {answer.decision.value} ({answer.reason}). "
                 "Nothing was run.",
                 is_error=False,
+                decision=answer.decision.value,
+                action_hash=answer.action_hash,
             )
         if answer.decision is not Decision.ALLOW:  # only an exact allow runs a tool
-            return _refused(f"Warden said {answer.decision.value} ({answer.reason})")
+            return _refused(f"Warden said {answer.decision.value} ({answer.reason})", answer)
         try:
-            return Outcome(ran=True, text=fn(**frozen), is_error=False)
+            text, is_error = fn(**frozen), False
         except ToolError as exc:
-            return Outcome(ran=True, text=f"Error: {exc}", is_error=True)
+            text, is_error = f"Error: {exc}", True
         except TypeError:
-            return Outcome(ran=True, text="Error: wrong arguments for this tool", is_error=True)
+            text, is_error = "Error: wrong arguments for this tool", True
         except Exception as exc:  # the tool broke; tell the model what kind, not the details
-            return Outcome(
-                ran=True, text=f"Error: the tool failed ({type(exc).__name__})", is_error=True
-            )
+            text, is_error = f"Error: the tool failed ({type(exc).__name__})", True
+        return Outcome(True, text, is_error, answer.decision.value, answer.action_hash)
 
     def decide(self, tool: str, frozen: dict[str, JsonValue]) -> Answer:
         """Warden's final answer for this call, waiting for a human if needed."""
