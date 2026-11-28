@@ -262,3 +262,15 @@ def test_dry_run_against_real_warden_runs_nothing(warden: LiveWarden, tmp_path: 
     assert read["content"].startswith("Dry run: Warden said allow")
     assert write["content"].startswith("Dry run: Warden said require_approval")
     assert not (tmp_path / "w" / "x.txt").exists()
+
+
+def test_doctor_against_real_warden(
+    warden: LiveWarden, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    env = {"ANTHROPIC_API_KEY": "sk-ant-test", "WARDEN_AGENT_TOKEN": warden.token}
+    args = ["--doctor", "--warden-url", warden.url, "--workspace", str(tmp_path)]
+    assert main(args, env=env) == 0
+    assert "proved its identity and allows list_dir" in capsys.readouterr().out
+    wrong = {**env, "WARDEN_AGENT_TOKEN": "wdn_" + "x" * 43}
+    assert main(args, env=wrong) == 1
+    assert "couldn't prove it is Warden" in capsys.readouterr().out

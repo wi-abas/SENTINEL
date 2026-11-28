@@ -16,6 +16,7 @@ import anthropic
 from warden.client import DEFAULT_URL, ClientConfigError, WardenClient
 
 from sentinel.agent import DEFAULT_MODEL, MAX_TURNS, CreateMessage, RunStats, run_task
+from sentinel.doctor import doctor
 from sentinel.gate import APPROVAL_TIMEOUT, Gate
 from sentinel.tools import Workspace
 
@@ -27,7 +28,12 @@ def _parser() -> argparse.ArgumentParser:
         prog="sentinel",
         description="Run an AI agent whose every tool call is checked by Warden.",
     )
-    parser.add_argument("task", help="what the agent should do")
+    parser.add_argument("task", nargs="?", help="what the agent should do")
+    parser.add_argument(
+        "--doctor",
+        action="store_true",
+        help="check the setup (secrets, workspace, Warden) without calling the model",
+    )
     parser.add_argument(
         "--workspace",
         default="workspace",
@@ -66,8 +72,14 @@ def main(
     env: Mapping[str, str] | None = None,
     create: CreateMessage | None = None,
 ) -> int:
-    args = _parser().parse_args(argv)
+    parser = _parser()
+    args = parser.parse_args(argv)
     env = os.environ if env is None else env
+    url = args.warden_url or env.get("WARDEN_URL") or DEFAULT_URL
+    if args.doctor:
+        return doctor(env, url, Path(args.workspace))
+    if not args.task:
+        parser.error('give a task, e.g. sentinel "summarise notes.txt" (or --doctor)')
     missing = [name for name in REQUIRED_ENV if not env.get(name)]
     if missing:
         print(
@@ -82,10 +94,7 @@ def main(
         stream=sys.stderr,
     )
     try:
-        warden = WardenClient(
-            args.warden_url or env.get("WARDEN_URL") or DEFAULT_URL,
-            token=env["WARDEN_AGENT_TOKEN"],
-        )
+        warden = WardenClient(url, token=env["WARDEN_AGENT_TOKEN"])
     except ClientConfigError as exc:
         print(f"sentinel: {exc}", file=sys.stderr)
         return 2

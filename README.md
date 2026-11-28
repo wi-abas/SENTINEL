@@ -49,6 +49,7 @@ WARDEN_ADMIN_KEY=$WARDEN_ADMIN_KEY uv run warden serve \
 export ANTHROPIC_API_KEY=sk-ant-...
 export WARDEN_AGENT_TOKEN=wdn_...        # from step 1
 mkdir -p workspace && echo "Buy milk. Call Sam." > workspace/notes.txt
+uv run sentinel --doctor          # checks secrets, workspace, Warden (no model call, free)
 uv run sentinel "Summarise notes.txt into summary.md"
 
 # 4. Terminal C: when SENTINEL prints an approval id, review the full action and decide
@@ -86,6 +87,7 @@ uv run warden test policies/sentinel-tests.json
 | `src/sentinel/cli.py` | the `sentinel` command: settings, refuses to start without both secrets |
 | `src/sentinel/agent.py` | the model loop: model proposes tool calls, results go back |
 | `src/sentinel/gate.py` | the checkpoint: freeze arguments, ask Warden, wait for approval, run only on allow |
+| `src/sentinel/doctor.py` | `sentinel --doctor`: setup checks, one harmless question to Warden |
 | `src/sentinel/tools.py` | the four tools, confined to the workspace; bounded commands |
 | `policies/sentinel.json` | starter Warden policy (default deny) |
 | `policies/sentinel-tests.json` | `warden test` cases for it |
