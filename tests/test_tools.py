@@ -88,12 +88,20 @@ def test_bad_requests_are_tool_errors(ws: Workspace, call: object, message: str)
         call(ws)  # type: ignore[operator]
 
 
-def test_odd_names_are_tool_errors_not_crashes(ws: Workspace) -> None:
-    """Found by the property tests: a name APFS refuses, or one that is too long."""
-    with pytest.raises(ToolError):
-        ws.write_file("\U00018d1f/0", "x")
+def test_odd_names_are_tool_errors_not_crashes(
+    ws: Workspace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Found by the property tests: macOS refuses some names (EILSEQ), every system refuses
+    names that are too long. Simulated, so the test means the same on Linux."""
     with pytest.raises(ToolError, match="can't be used"):
         ws.read_file("a" * 300 + "/b")
+
+    def refuse(self: Path, *args: object, **kwargs: object) -> None:
+        raise OSError(92, "Illegal byte sequence")
+
+    monkeypatch.setattr(Path, "mkdir", refuse)
+    with pytest.raises(ToolError, match="can't create that folder"):
+        ws.write_file("\U00018d1f/0", "x")
 
 
 def test_unreadable_and_unwritable_files_are_tool_errors(ws: Workspace) -> None:
