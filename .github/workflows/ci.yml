@@ -45,3 +45,13 @@ jobs:
         run: uv run pytest --cov
       - name: Demo (no terminal, so nobody can approve the write)
         run: uv run python examples/demo.py < /dev/null
+      - name: The built package installs and works on its own
+        run: |
+          uv build --out-dir "$RUNNER_TEMP/dist"
+          uv venv "$RUNNER_TEMP/pkg"
+          VIRTUAL_ENV="$RUNNER_TEMP/pkg" uv pip install "$RUNNER_TEMP"/dist/*.whl ./vendor/agent-warden
+          mkdir "$RUNNER_TEMP/project" && cd "$RUNNER_TEMP/project"
+          "$RUNNER_TEMP/pkg/bin/sentinel" --version
+          "$RUNNER_TEMP/pkg/bin/sentinel" --init
+          "$RUNNER_TEMP/pkg/bin/warden" check policies/sentinel.json --strict
+          "$RUNNER_TEMP/pkg/bin/warden" test policies/sentinel-tests.json
