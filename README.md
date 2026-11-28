@@ -15,6 +15,8 @@ sentinel "summarise notes.txt into summary.md"
 > in a locked-down container instead. Read [docs/design/harness.md](docs/design/harness.md)
 > for what SENTINEL protects against and what it doesn't.
 
+New to this? Start with [docs/usage.md](docs/usage.md).
+
 ## Tools
 
 | Tool | What it does | Starter policy |
@@ -104,6 +106,7 @@ uv run warden test policies/sentinel-tests.json
 | `src/sentinel/policies/sentinel.json` | starter Warden policy (default deny); `sentinel --init` copies it to `./policies/` |
 | `src/sentinel/policies/sentinel-tests.json` | `warden test` cases for it |
 | `src/sentinel/init.py` | `sentinel --init` |
+| `docs/usage.md` | beginner's guide: the ideas, a first run, changing the policy, troubleshooting |
 | `docs/design/harness.md` | design, threat model, what it doesn't cover |
 
 ## Development
