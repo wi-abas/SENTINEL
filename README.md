@@ -135,3 +135,9 @@ CI runs the gate on Python 3.12, 3.13 and 3.14 for every push, and the mutation 
 
 If you ever publish this: the name `sentinel` is almost certainly taken on PyPI; use an
 install name like `sentinel-agent` and keep `sentinel` as the command.
+
+## License
+
+[PolyForm Noncommercial 1.0.0](LICENSE.md): free to use, change and share for any
+noncommercial purpose (personal projects, research, education, hobby use, charities). Commercial
+use needs a separate license from the author.

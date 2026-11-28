@@ -3,6 +3,8 @@ name = "sentinel"
 version = "0.1.0"
 description = "A small AI agent harness that asks Warden before every tool call"
 readme = "README.md"
+license = "LicenseRef-PolyForm-Noncommercial-1.0.0"
+license-files = ["LICENSE.md"]
 authors = [
     { name = "Wissam Abas" }
 ]

@@ -4,6 +4,7 @@
 
 First version.
 
+- Licensed under PolyForm Noncommercial 1.0.0 (`LICENSE.md`).
 - `sentinel "task"`: a model loop (`claude-opus-5-5`) whose every tool call is checked by
   Warden through its own client (identity proven, answers signed). Only an exact `allow`
   runs a tool, with the frozen arguments Warden checked.
