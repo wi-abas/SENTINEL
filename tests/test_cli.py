@@ -114,3 +114,11 @@ def test_chat_stops_at_end_of_input_and_after_a_refusal(tmp_path: Path) -> None:
     refusing = FakeModel(message(stop_reason="refusal"))
     assert main(args, env=ENV, create=refusing, ask=lambda _: "never asked") == 0
     assert len(refusing.requests) == 1
+
+
+def test_version_and_command_timeout(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as exit_info:
+        main(["--version"], env=ENV)
+    assert exit_info.value.code == 0 and capsys.readouterr().out.startswith("sentinel 0.")
+    args = ["x", "--workspace", str(tmp_path), "--command-timeout", "3"]
+    assert main(args, env=ENV, create=FakeModel(message(text("done")))) == 0

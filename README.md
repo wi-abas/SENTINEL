@@ -26,6 +26,7 @@ sentinel "summarise notes.txt into summary.md"
 
 The file tools only work inside the workspace folder (default `./workspace`) and refuse
 `..`, absolute paths, symlinks, hard-linked files and named pipes, whatever Warden said.
+Binary files aren't shown to the model, and one run can write at most 50 MB in total.
 
 ## Quickstart
 
@@ -68,6 +69,7 @@ Options:
 | `--model ID` | default `claude-opus-5-5` |
 | `--approval-timeout SECONDS` | how long to wait for a human (default 300) |
 | `--max-turns N` | model turns per task (default 30) |
+| `--command-timeout SECONDS` | how long `run_command` may take before it is killed (default 30) |
 | `--token-budget N` | stop once N tokens (in + out) were used; checked between model calls |
 | `--chat` | after the task, keep asking `you>` for follow-up tasks in the same conversation (empty line, `exit` or Ctrl-D ends it). `--token-budget` counts the whole session |
 | `--dry-run` | ask Warden about every call, run nothing, never wait. Warden still records each question, and a `require_approval` call still creates a pending approval (it expires after 15 minutes; don't approve it unless you want that exact action to be allowed once) |

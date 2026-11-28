@@ -291,3 +291,18 @@ def test_missing_and_unstartable_commands(ws: Workspace) -> None:
 
 def test_kill_of_a_finished_process_is_harmless() -> None:
     tools._kill_group(2**22 + 12345)  # no such process group
+
+
+def test_binary_files_are_not_shown(ws: Workspace) -> None:
+    (ws.root / "img.png").write_bytes(b"\x89PNG\x00\x00binary")
+    with pytest.raises(ToolError, match="binary"):
+        ws.read_file("img.png")
+
+
+def test_total_writes_per_run_are_limited(ws: Workspace, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(tools, "MAX_TOTAL_WRITE_BYTES", 10)
+    ws.write_file("a.txt", "12345")
+    ws.write_file("b.txt", "12345")
+    with pytest.raises(ToolError, match="limit reached"):
+        ws.write_file("c.txt", "1")
+    assert not (ws.root / "c.txt").exists() and ws.bytes_written == 10

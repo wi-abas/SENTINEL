@@ -10,6 +10,7 @@ import logging
 import os
 import sys
 from collections.abc import Callable, Mapping
+from importlib import metadata
 from pathlib import Path
 
 import anthropic
@@ -22,9 +23,16 @@ from sentinel.init import init
 from sentinel.redact import Redactor
 from sentinel.runlog import RunLog
 from sentinel.sandbox import DEFAULT_IMAGE, DockerSandbox
-from sentinel.tools import Workspace
+from sentinel.tools import COMMAND_TIMEOUT, Workspace
 
 REQUIRED_ENV = ("ANTHROPIC_API_KEY", "WARDEN_AGENT_TOKEN")
+
+
+def _version() -> str:
+    try:
+        return metadata.version("sentinel")
+    except metadata.PackageNotFoundError:  # pragma: no cover (running from a plain checkout)
+        return "unknown"
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -57,6 +65,13 @@ def _parser() -> argparse.ArgumentParser:
         help=f"seconds to wait for a human approval (default {APPROVAL_TIMEOUT:g})",
     )
     parser.add_argument("--max-turns", type=int, default=MAX_TURNS)
+    parser.add_argument(
+        "--command-timeout",
+        type=float,
+        default=COMMAND_TIMEOUT,
+        help=f"seconds before run_command is killed (default {COMMAND_TIMEOUT:g})",
+    )
+    parser.add_argument("--version", action="version", version=f"sentinel {_version()}")
     parser.add_argument(
         "--token-budget",
         type=int,
@@ -142,7 +157,7 @@ def main(
     root = Path(args.workspace)
     root.mkdir(exist_ok=True)
     sandbox = DockerSandbox(image=args.sandbox_image) if args.sandbox == "docker" else None
-    workspace = Workspace(root, sandbox=sandbox)
+    workspace = Workspace(root, sandbox=sandbox, command_timeout=args.command_timeout)
 
     def say(text: str) -> None:
         print(text, file=sys.stderr, flush=True)

@@ -24,6 +24,7 @@ from sentinel.sandbox import DOCKER_ENV_KEYS, DockerSandbox
 
 MAX_READ_BYTES = 256 * 1024
 MAX_WRITE_BYTES = 1024 * 1024
+MAX_TOTAL_WRITE_BYTES = 50 * 1024 * 1024  # per run, so a loop can't fill the disk
 MAX_DIR_ENTRIES = 1000
 COMMAND_TIMEOUT = 30.0
 MAX_OUTPUT_BYTES = 64 * 1024
@@ -59,6 +60,7 @@ class Workspace:
         self.command_timeout = command_timeout
         self.max_output = max_output
         self.sandbox = sandbox  # None: commands run directly on this machine
+        self.bytes_written = 0
 
     def tools(self) -> dict[str, Callable[..., str]]:
         return {
@@ -120,6 +122,8 @@ class Workspace:
         _only_plain_file(fd)
         with os.fdopen(fd, "rb") as file:
             data = file.read(MAX_READ_BYTES + 1)
+        if b"\x00" in data:
+            raise ToolError("binary file: not shown")
         text = data[:MAX_READ_BYTES].decode("utf-8", errors="replace")
         if len(data) > MAX_READ_BYTES:
             text += f"\n[truncated: only the first {MAX_READ_BYTES} bytes are shown]"
@@ -131,6 +135,8 @@ class Workspace:
         data = content.encode("utf-8", errors="strict")
         if len(data) > MAX_WRITE_BYTES:
             raise ToolError(f"content is larger than {MAX_WRITE_BYTES} bytes")
+        if self.bytes_written + len(data) > MAX_TOTAL_WRITE_BYTES:
+            raise ToolError(f"this run already wrote {self.bytes_written} bytes (limit reached)")
         target = self._resolve(path, create_parents=True)
         # No O_TRUNC: check the file first, then empty it (a hard link must stay untouched).
         flags = os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK
@@ -144,6 +150,7 @@ class Workspace:
         with os.fdopen(fd, "wb") as file:
             file.truncate(0)
             file.write(data)
+        self.bytes_written += len(data)
         return f"wrote {len(data)} bytes"
 
     def list_dir(self, path: str | None = None) -> str:
