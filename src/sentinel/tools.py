@@ -88,8 +88,13 @@ class Workspace:
                     break
                 if not create_parents:
                     raise ToolError("no such folder in the workspace") from None
-                current.mkdir()
+                try:
+                    current.mkdir()
+                except OSError:  # e.g. a name the file system refuses
+                    raise ToolError("can't create that folder") from None
                 continue
+            except OSError:  # name too long, a character the file system refuses, ...
+                raise ToolError("that path can't be used") from None
             if stat.S_ISLNK(mode):
                 raise ToolError("symlinks are refused")
             if not last and not stat.S_ISDIR(mode):

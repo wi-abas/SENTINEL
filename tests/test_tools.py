@@ -88,6 +88,14 @@ def test_bad_requests_are_tool_errors(ws: Workspace, call: object, message: str)
         call(ws)  # type: ignore[operator]
 
 
+def test_odd_names_are_tool_errors_not_crashes(ws: Workspace) -> None:
+    """Found by the property tests: a name APFS refuses, or one that is too long."""
+    with pytest.raises(ToolError):
+        ws.write_file("\U00018d1f/0", "x")
+    with pytest.raises(ToolError, match="can't be used"):
+        ws.read_file("a" * 300 + "/b")
+
+
 def test_unreadable_and_unwritable_files_are_tool_errors(ws: Workspace) -> None:
     if os.geteuid() == 0:  # pragma: no cover
         pytest.skip("root can read anything")
