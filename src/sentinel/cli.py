@@ -12,8 +12,10 @@ import sys
 from collections.abc import Callable, Mapping
 from importlib import metadata
 from pathlib import Path
+from typing import Any
 
 import anthropic
+from anthropic.types.beta import BetaMessage
 from warden.client import DEFAULT_URL, ClientConfigError, WardenClient
 
 from sentinel.agent import DEFAULT_MODEL, MAX_TURNS, CreateMessage, RunStats, Session
@@ -125,8 +127,18 @@ def _sandbox(args: argparse.Namespace) -> DockerSandbox | None:
     return DockerSandbox(image=args.sandbox_image) if args.sandbox == "docker" else None
 
 
-def _anthropic_create(api_key: str) -> CreateMessage:  # pragma: no cover (network)
-    return anthropic.Anthropic(api_key=api_key).beta.messages.create
+def _anthropic_create(api_key: str) -> CreateMessage:
+    """Streams each request (no HTTP timeout on long replies) and returns the final message.
+
+    Not `eager_input_streaming`: with it the API stops validating tool inputs against their
+    schemas, and that check is worth keeping in a security harness."""
+    client = anthropic.Anthropic(api_key=api_key)
+
+    def create(**request: Any) -> BetaMessage:
+        with client.beta.messages.stream(**request) as stream:
+            return stream.get_final_message()
+
+    return create
 
 
 def _next_task(ask: Callable[[str], str]) -> str | None:

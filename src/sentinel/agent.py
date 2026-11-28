@@ -15,7 +15,7 @@ from sentinel.redact import Redactor
 from sentinel.tools import TOOL_SCHEMAS, Workspace
 
 DEFAULT_MODEL = "claude-opus-5-5"
-MAX_TOKENS = 16000
+MAX_TOKENS = 64000  # requests are streamed (cli.py), so long replies don't time out
 MAX_TURNS = 30
 MAX_RESULT_CHARS = 64 * 1024
 # On a policy refusal, the API retries on a suitable fallback model in the same call.
