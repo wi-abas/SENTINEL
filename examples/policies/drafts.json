@@ -1,0 +1,300 @@
+{
+  "$schema": "https://raw.githubusercontent.com/wi-abas/agent-warden/main/schemas/policy-v1.json",
+  "tools": {
+    "read_file": {
+      "arguments": [
+        "path"
+      ],
+      "required": [
+        "path"
+      ]
+    },
+    "list_dir": {
+      "arguments": [
+        "path"
+      ],
+      "required": []
+    },
+    "write_file": {
+      "arguments": [
+        "path",
+        "content"
+      ],
+      "required": [
+        "path",
+        "content"
+      ]
+    },
+    "run_command": {
+      "arguments": [
+        "argv"
+      ],
+      "required": [
+        "argv"
+      ]
+    }
+  },
+  "rules": [
+    {
+      "id": "read",
+      "tool": "read_file",
+      "effect": "allow"
+    },
+    {
+      "id": "list",
+      "tool": "list_dir",
+      "effect": "allow"
+    },
+    {
+      "id": "write-drafts-freely",
+      "tool": "write_file",
+      "effect": "allow",
+      "when": [
+        {
+          "arg": "path",
+          "op": "startswith",
+          "value": "drafts/",
+          "ignore_case": true
+        }
+      ],
+      "otherwise": "require_approval",
+      "message": "Writing outside drafts/ needs a human to approve"
+    },
+    {
+      "id": "command-needs-approval",
+      "tool": "run_command",
+      "effect": "require_approval",
+      "message": "Running a command needs a human to approve"
+    },
+    {
+      "id": "no-absolute-read",
+      "tool": "read_file",
+      "effect": "deny",
+      "when": [
+        {
+          "arg": "path",
+          "op": "startswith",
+          "value": "/",
+          "ignore_case": true
+        }
+      ],
+      "message": "Paths are relative to the workspace"
+    },
+    {
+      "id": "no-absolute-list",
+      "tool": "list_dir",
+      "effect": "deny",
+      "when": [
+        {
+          "arg": "path",
+          "op": "exists"
+        },
+        {
+          "arg": "path",
+          "op": "startswith",
+          "value": "/",
+          "ignore_case": true
+        }
+      ],
+      "message": "Paths are relative to the workspace"
+    },
+    {
+      "id": "no-absolute-write",
+      "tool": "write_file",
+      "effect": "deny",
+      "when": [
+        {
+          "arg": "path",
+          "op": "startswith",
+          "value": "/",
+          "ignore_case": true
+        }
+      ],
+      "message": "Paths are relative to the workspace"
+    },
+    {
+      "id": "no-env-read",
+      "tool": "read_file",
+      "effect": "deny",
+      "when": [
+        {
+          "arg": "path",
+          "op": "endswith",
+          "value": ".env",
+          "ignore_case": true
+        }
+      ],
+      "message": "Environment files may hold secrets"
+    },
+    {
+      "id": "no-env-write",
+      "tool": "write_file",
+      "effect": "deny",
+      "when": [
+        {
+          "arg": "path",
+          "op": "endswith",
+          "value": ".env",
+          "ignore_case": true
+        }
+      ],
+      "message": "Environment files may hold secrets"
+    },
+    {
+      "id": "no-secret-files-read",
+      "tool": "read_file",
+      "effect": "deny",
+      "when": [
+        {
+          "arg": "path",
+          "op": "contains",
+          "value": [
+            "id_rsa",
+            "id_ed25519",
+            "id_ecdsa",
+            "id_dsa",
+            ".pem",
+            ".p12",
+            ".npmrc",
+            ".netrc",
+            ".pypirc",
+            ".git-credentials",
+            ".aws",
+            ".ssh",
+            ".gnupg",
+            ".docker/config.json",
+            "secrets/"
+          ],
+          "ignore_case": true
+        }
+      ],
+      "message": "Files like this usually hold keys or passwords"
+    },
+    {
+      "id": "no-secret-files-write",
+      "tool": "write_file",
+      "effect": "deny",
+      "when": [
+        {
+          "arg": "path",
+          "op": "contains",
+          "value": [
+            "id_rsa",
+            "id_ed25519",
+            "id_ecdsa",
+            "id_dsa",
+            ".pem",
+            ".p12",
+            ".npmrc",
+            ".netrc",
+            ".pypirc",
+            ".git-credentials",
+            ".aws",
+            ".ssh",
+            ".gnupg",
+            ".docker/config.json",
+            "secrets/"
+          ],
+          "ignore_case": true
+        }
+      ],
+      "message": "Files like this usually hold keys or passwords"
+    },
+    {
+      "id": "no-secret-files-list",
+      "tool": "list_dir",
+      "effect": "deny",
+      "when": [
+        {
+          "arg": "path",
+          "op": "exists"
+        },
+        {
+          "arg": "path",
+          "op": "contains",
+          "value": [
+            "id_rsa",
+            "id_ed25519",
+            "id_ecdsa",
+            "id_dsa",
+            ".pem",
+            ".p12",
+            ".npmrc",
+            ".netrc",
+            ".pypirc",
+            ".git-credentials",
+            ".aws",
+            ".ssh",
+            ".gnupg",
+            ".docker/config.json",
+            "secrets/"
+          ],
+          "ignore_case": true
+        }
+      ],
+      "message": "Files like this usually hold keys or passwords"
+    },
+    {
+      "id": "no-warden-files-read",
+      "tool": "read_file",
+      "effect": "deny",
+      "when": [
+        {
+          "arg": "path",
+          "op": "contains",
+          "value": [
+            "warden-agents",
+            ".hash-key",
+            "audit.db",
+            "policies/",
+            "sentinel.json",
+            "sentinel-tests.json"
+          ],
+          "ignore_case": true
+        }
+      ],
+      "message": "Warden's own files (agent keys, audit log, policy) are off limits"
+    },
+    {
+      "id": "no-warden-files-write",
+      "tool": "write_file",
+      "effect": "deny",
+      "when": [
+        {
+          "arg": "path",
+          "op": "contains",
+          "value": [
+            "warden-agents",
+            ".hash-key",
+            "audit.db",
+            "policies/",
+            "sentinel.json",
+            "sentinel-tests.json"
+          ],
+          "ignore_case": true
+        }
+      ],
+      "message": "Warden's own files (agent keys, audit log, policy) are off limits"
+    },
+    {
+      "id": "no-warden-files-list",
+      "tool": "list_dir",
+      "effect": "deny",
+      "when": [
+        {
+          "arg": "path",
+          "op": "exists"
+        },
+        {
+          "arg": "path",
+          "op": "contains",
+          "value": [
+            "policies"
+          ],
+          "ignore_case": true
+        }
+      ],
+      "message": "Warden's own files (agent keys, audit log, policy) are off limits"
+    }
+  ]
+}

@@ -1,0 +1,73 @@
+{
+  "policy": "drafts.json",
+  "cases": [
+    {
+      "name": "draft write runs",
+      "request": {
+        "tool": "write_file",
+        "arguments": {
+          "path": "drafts/a.md",
+          "content": "x"
+        }
+      },
+      "expect": "allow",
+      "rule": "write-drafts-freely"
+    },
+    {
+      "name": "other write needs a human",
+      "request": {
+        "tool": "write_file",
+        "arguments": {
+          "path": "report.md",
+          "content": "x"
+        }
+      },
+      "expect": "require_approval"
+    },
+    {
+      "name": "no escaping drafts/",
+      "request": {
+        "tool": "write_file",
+        "arguments": {
+          "path": "drafts/../x.md",
+          "content": "x"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "name": "look-alike folder",
+      "request": {
+        "tool": "write_file",
+        "arguments": {
+          "path": "drafts-old/a.md",
+          "content": "x"
+        }
+      },
+      "expect": "require_approval"
+    },
+    {
+      "name": ".env in drafts still denied",
+      "request": {
+        "tool": "write_file",
+        "arguments": {
+          "path": "drafts/.env",
+          "content": "x"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "name": "commands still need a human",
+      "request": {
+        "tool": "run_command",
+        "arguments": {
+          "argv": [
+            "ls"
+          ]
+        }
+      },
+      "expect": "require_approval"
+    }
+  ]
+}

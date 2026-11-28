@@ -54,3 +54,22 @@ def test_packaged_policy_passes_its_warden_tests() -> None:
     )
     assert result.returncode == 0, result.stdout + result.stderr
     assert "0 failed" in result.stdout
+
+
+EXAMPLES = Path(__file__).parent.parent / "examples" / "policies"
+
+
+@pytest.mark.parametrize("name", ["read-only", "drafts"])
+def test_example_policies_pass_check_and_their_tests(name: str) -> None:
+    check = subprocess.run(  # noqa: S603
+        [WARDEN, "check", str(EXAMPLES / f"{name}.json"), "--strict"],
+        capture_output=True,
+        text=True,
+    )
+    assert check.returncode == 0, check.stdout + check.stderr
+    tested = subprocess.run(  # noqa: S603
+        [WARDEN, "test", str(EXAMPLES / f"{name}-tests.json")],
+        capture_output=True,
+        text=True,
+    )
+    assert tested.returncode == 0, tested.stdout + tested.stderr

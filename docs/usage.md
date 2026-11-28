@@ -145,6 +145,19 @@ Add test cases for it to `policies/sentinel-tests.json`:
   "expect": "deny" }
 ```
 
+### Ready-made variants
+
+`examples/policies/` has two finished policies, each with its own `warden test` file (both
+are checked by the test suite):
+
+- `read-only.json`: reading and listing only. Writes and commands are always denied. Pair it
+  with `sentinel --tools read_file,list_dir` so the model isn't even offered the rest.
+- `drafts.json`: the drafts example above, ready to use.
+
+```sh
+uv run warden serve --policy examples/policies/read-only.json --agents warden-agents.json
+```
+
 ### Why every command needs approval
 
 `run_command` takes a list (`["git", "status"]`), and Warden's rules can't look inside lists

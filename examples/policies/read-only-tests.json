@@ -1,0 +1,58 @@
+{
+  "policy": "read-only.json",
+  "cases": [
+    {
+      "name": "read a file",
+      "request": {
+        "tool": "read_file",
+        "arguments": {
+          "path": "notes.txt"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "name": "list the workspace",
+      "request": {
+        "tool": "list_dir",
+        "arguments": {}
+      },
+      "expect": "allow"
+    },
+    {
+      "name": "no writing at all",
+      "request": {
+        "tool": "write_file",
+        "arguments": {
+          "path": "a.md",
+          "content": "x"
+        }
+      },
+      "expect": "deny",
+      "rule": null
+    },
+    {
+      "name": "no commands at all",
+      "request": {
+        "tool": "run_command",
+        "arguments": {
+          "argv": [
+            "ls"
+          ]
+        }
+      },
+      "expect": "deny",
+      "rule": null
+    },
+    {
+      "name": "secrets still denied",
+      "request": {
+        "tool": "read_file",
+        "arguments": {
+          "path": ".env"
+        }
+      },
+      "expect": "deny"
+    }
+  ]
+}

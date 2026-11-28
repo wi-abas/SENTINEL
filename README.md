@@ -110,6 +110,7 @@ uv run warden test policies/sentinel-tests.json
 | `src/sentinel/policies/sentinel-tests.json` | `warden test` cases for it |
 | `src/sentinel/init.py` | `sentinel --init` |
 | `examples/demo.py` | the no-API-key demo (scripted model, real Warden, you approve) |
+| `examples/policies/` | ready-made variants: `read-only.json`, `drafts.json` (each with tests) |
 | `scripts/mutation_check.py` | breaks each security rule on purpose and checks a test notices |
 | `docs/usage.md` | beginner's guide: the ideas, a first run, changing the policy, troubleshooting |
 | `docs/design/harness.md` | design, threat model, what it doesn't cover |
