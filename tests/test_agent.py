@@ -250,3 +250,25 @@ def test_a_refusal_ends_the_session(ws: Workspace) -> None:
     session.ask("first")
     assert session.closed and "ended" in session.ask("second")
     assert len(model.requests) == 1
+
+
+def test_only_offered_tools_are_sent_and_callable(ws: Workspace) -> None:
+    from sentinel.agent import Session
+
+    warden = FakeWarden(ALLOW)
+    model = FakeModel(
+        message(tool_use("write_file", {"path": "x", "content": "x"}), stop_reason="tool_use"),
+        message(text("ok")),
+    )
+    session = Session(
+        create=model,
+        gate=Gate(warden),
+        workspace=ws,
+        offer=["read_file", "list_dir"],
+        say=lambda _: None,
+    )
+    session.ask("x")
+    assert [t["name"] for t in model.requests[0]["tools"]] == ["read_file", "list_dir"]
+    [result] = results_of(model, 1)
+    assert result["is_error"] is True and "unknown tool" in str(result["content"])
+    assert warden.asked == [] and not (ws.root / "x").exists()

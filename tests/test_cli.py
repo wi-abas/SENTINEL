@@ -122,3 +122,14 @@ def test_version_and_command_timeout(tmp_path: Path, capsys: pytest.CaptureFixtu
     assert exit_info.value.code == 0 and capsys.readouterr().out.startswith("sentinel 0.")
     args = ["x", "--workspace", str(tmp_path), "--command-timeout", "3"]
     assert main(args, env=ENV, create=FakeModel(message(text("done")))) == 0
+
+
+def test_tools_flag(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    model = FakeModel(message(text("done")))
+    args = ["x", "--workspace", str(tmp_path), "--tools", "read_file, list_dir"]
+    assert main(args, env=ENV, create=model) == 0
+    assert [t["name"] for t in model.requests[0]["tools"]] == ["read_file", "list_dir"]
+    for bad in ("delete_file", ","):
+        with pytest.raises(SystemExit):
+            main(["x", "--tools", bad], env=ENV, create=FakeModel())
+    assert "choose from read_file" in capsys.readouterr().err

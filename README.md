@@ -73,6 +73,7 @@ Options:
 | `--max-turns N` | model turns per task (default 30) |
 | `--command-timeout SECONDS` | how long `run_command` may take before it is killed (default 30) |
 | `--token-budget N` | stop once N tokens (in + out) were used; checked between model calls |
+| `--tools a,b` | offer only these tools to the model, e.g. `--tools read_file,list_dir` for a read-only run. Others are refused as unknown |
 | `--chat` | after the task, keep asking `you>` for follow-up tasks in the same conversation (empty line, `exit` or Ctrl-D ends it). `--token-budget` counts the whole session |
 | `--dry-run` | ask Warden about every call, run nothing, never wait. Warden still records each question, and a `require_approval` call still creates a pending approval (it expires after 15 minutes; don't approve it unless you want that exact action to be allowed once) |
 | `--sandbox docker` | run each approved command in a throwaway container: no network, read-only image, no Linux capabilities, process/memory/CPU limits, your uid, only the workspace mounted. Needs Docker running |

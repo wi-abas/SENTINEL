@@ -4,7 +4,7 @@ send the results back, repeat until the model answers without a tool call.
 The model only PROPOSES tool calls. Whether one runs is decided by Warden (gate.py).
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import dataclass
 from typing import Any
 
@@ -79,12 +79,16 @@ class Session:
         stats: RunStats | None = None,
         say: Callable[[str], None] = print,
         redact: Callable[[str], str] | None = None,
+        offer: Collection[str] | None = None,
     ) -> None:
         self.create = create
         # Applied to tool results and to the model's text we print (see redact.py).
         self.redact = redact or Redactor()
         self.gate = gate
-        self.tools = workspace.tools()
+        # `offer`: the tools the model is told about (default: all). A tool that isn't
+        # offered can't be called either: it is refused as unknown, without asking Warden.
+        self.tools = {n: f for n, f in workspace.tools().items() if offer is None or n in offer}
+        self.schemas = [t for t in TOOL_SCHEMAS if t["name"] in self.tools]
         self.model = model
         self.max_turns = max_turns
         self.token_budget = token_budget
@@ -115,7 +119,7 @@ class Session:
                 model=self.model,
                 max_tokens=MAX_TOKENS,
                 system=SYSTEM_PROMPT,
-                tools=TOOL_SCHEMAS,
+                tools=self.schemas,
                 messages=self.messages,
                 output_config={"effort": "high"},
                 betas=[FALLBACK_BETA],

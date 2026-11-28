@@ -23,7 +23,7 @@ from sentinel.init import init
 from sentinel.redact import Redactor
 from sentinel.runlog import RunLog
 from sentinel.sandbox import DEFAULT_IMAGE, DockerSandbox
-from sentinel.tools import COMMAND_TIMEOUT, Workspace
+from sentinel.tools import COMMAND_TIMEOUT, TOOL_SCHEMAS, Workspace
 
 REQUIRED_ENV = ("ANTHROPIC_API_KEY", "WARDEN_AGENT_TOKEN")
 
@@ -33,6 +33,15 @@ def _version() -> str:
         return metadata.version("sentinel")
     except metadata.PackageNotFoundError:  # pragma: no cover (running from a plain checkout)
         return "unknown"
+
+
+def _tool_list(value: str) -> list[str]:
+    names = [n.strip() for n in value.split(",") if n.strip()]
+    known = [t["name"] for t in TOOL_SCHEMAS]
+    unknown = [n for n in names if n not in known]
+    if unknown or not names:
+        raise argparse.ArgumentTypeError(f"choose from {', '.join(known)}")
+    return names
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -76,6 +85,12 @@ def _parser() -> argparse.ArgumentParser:
         "--token-budget",
         type=int,
         help="stop once this many tokens (in + out) were used (checked between model calls)",
+    )
+    parser.add_argument(
+        "--tools",
+        type=_tool_list,
+        default=None,
+        help="comma-separated tools to offer the model, e.g. read_file,list_dir (default: all)",
     )
     parser.add_argument(
         "--chat",
@@ -187,6 +202,7 @@ def main(
         stats=stats,
         say=say,
         redact=Redactor(env[name] for name in REQUIRED_ENV),
+        offer=args.tools,
     )
     task: str | None = args.task
     try:
