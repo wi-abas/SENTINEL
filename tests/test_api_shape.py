@@ -13,6 +13,7 @@ import pytest
 
 from sentinel import agent
 from sentinel.cli import main
+from tests.live_warden import LiveWarden
 
 EVENTS: list[dict[str, Any]] = [
     {
@@ -145,3 +146,28 @@ def test_a_streamed_tool_call_goes_through_the_gate_and_back(
     [result] = results["content"]
     assert result["type"] == "tool_result" and result["tool_use_id"] == "toolu_fake"
     assert result["is_error"] is True and "unreachable" in result["content"]
+
+
+def test_end_to_end_real_sdk_real_warden_human_approval(
+    fake_api: str, warden: LiveWarden, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Everything real except the model's replies: SDK streaming, the sentinel CLI, a real
+    `warden serve`, and an approval sent to Warden by "the human" (this test). The file is
+    written only after the approval, with exactly the content that was approved."""
+    content = "# Summary\n\n- Buy milk\n"
+    FakeAnthropic.replies = [
+        tool_call_events("write_file", {"path": "summary.md", "content": content}),
+        EVENTS,
+    ]
+    approver = warden.decide_when_pending("approve", timeout=30)
+    env = {"ANTHROPIC_API_KEY": "sk-ant-fake-key-for-tests", "WARDEN_AGENT_TOKEN": warden.token}
+    workspace = tmp_path / "w"
+    args = ["write it", "--workspace", str(workspace), "--warden-url", warden.url]
+    assert main(args, env=env) == 0
+    approver.join()
+    out = capsys.readouterr()
+    assert (workspace / "summary.md").read_text() == content
+    assert "needs a human to approve" in out.err and "warden approvals approve" in out.err
+    assert "1 tool calls ran, 0 refused" in out.err
+    [result] = FakeAnthropic.requests[1][1]["messages"][-1]["content"]
+    assert result["is_error"] is False and result["content"] == f"wrote {len(content)} bytes"
