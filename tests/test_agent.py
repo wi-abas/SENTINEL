@@ -272,3 +272,21 @@ def test_only_offered_tools_are_sent_and_callable(ws: Workspace) -> None:
     [result] = results_of(model, 1)
     assert result["is_error"] is True and "unknown tool" in str(result["content"])
     assert warden.asked == [] and not (ws.root / "x").exists()
+
+
+def test_system_prompt_names_only_offered_tools() -> None:
+    from sentinel.agent import system_prompt
+
+    assert "the tools read_file and list_dir." in system_prompt(["read_file", "list_dir"])
+    assert "the tools a, b and c." in system_prompt(["a", "b", "c"])
+    assert "the tools read_file." in system_prompt(["read_file"])
+    assert "the tools (none)." in system_prompt([])
+
+
+def test_session_sends_the_matching_system_prompt(ws: Workspace) -> None:
+    from sentinel.agent import Session
+
+    model = FakeModel(message(text("ok")))
+    Session(create=model, gate=gate(ALLOW), workspace=ws, offer=["list_dir"]).ask("x")
+    system = model.requests[0]["system"]
+    assert "the tools list_dir." in system and "write_file" not in system
