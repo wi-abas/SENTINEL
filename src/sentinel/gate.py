@@ -28,6 +28,7 @@ log = logging.getLogger("sentinel")
 
 APPROVAL_TIMEOUT = 300.0
 POLL_SECONDS = 2.0
+REMINDER_SECONDS = 60.0  # a line while waiting, so a long wait doesn't look frozen
 
 
 @dataclass(frozen=True)
@@ -136,6 +137,7 @@ class Gate:
             f"   Waiting up to {self.approval_timeout:g} seconds...\n"
         )
         deadline = self.clock() + self.approval_timeout
+        remind_at = self.clock() + REMINDER_SECONDS
         while True:
             # The first re-ask is immediate: someone may already have approved.
             answer = self.client.evaluate(tool, frozen, approval_id)
@@ -144,6 +146,9 @@ class Gate:
             left = deadline - self.clock()
             if left <= 0:
                 return Answer(Decision.DENY, "timed out waiting for a human to approve")
+            if self.clock() >= remind_at:
+                self.notify(f"   still waiting for approval {approval_id} ({left:.0f} s left)")
+                remind_at += REMINDER_SECONDS
             self.sleep(min(max(self.poll_seconds, answer.retry_after or 0.0), left))
 
 

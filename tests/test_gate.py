@@ -247,3 +247,13 @@ def test_dry_run_still_refuses_arguments_it_cant_check() -> None:
     gate, _, _ = make_gate(warden, dry_run=True)
     assert gate.run("read_file", ["a"], Recorder()).is_error
     assert warden.asked == []
+
+
+def test_a_long_wait_prints_a_reminder_every_minute() -> None:
+    gate, said, _ = make_gate(FakeWarden(PENDING), approval_timeout=150, poll_seconds=10)
+    gate.run("write_file", {"path": "a", "content": "x"}, Recorder())
+    reminders = [line for line in said if "still waiting" in line]
+    assert reminders == [
+        f"   still waiting for approval {'a' * 32} (90 s left)",
+        f"   still waiting for approval {'a' * 32} (30 s left)",
+    ]
