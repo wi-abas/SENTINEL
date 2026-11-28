@@ -92,3 +92,25 @@ def test_ctrl_c_exits_130(tmp_path: Path) -> None:
         raise KeyboardInterrupt
 
     assert main(["task", "--workspace", str(tmp_path)], env=ENV, create=interrupted) == 130  # type: ignore[arg-type]
+
+
+def test_chat_asks_for_follow_ups_until_exit(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    model = FakeModel(message(text("one")), message(text("two")))
+    typed = iter(["a follow-up", "exit"])
+    args = ["first", "--workspace", str(tmp_path), "--chat"]
+    assert main(args, env=ENV, create=model, ask=lambda _: next(typed)) == 0
+    out = capsys.readouterr()
+    assert "one" in out.out and "two" in out.out and "2 model turns" in out.err
+
+
+def test_chat_stops_at_end_of_input_and_after_a_refusal(tmp_path: Path) -> None:
+    def eof(prompt: str) -> str:
+        raise EOFError
+
+    args = ["first", "--workspace", str(tmp_path), "--chat"]
+    assert main(args, env=ENV, create=FakeModel(message(text("one"))), ask=eof) == 0
+    refusing = FakeModel(message(stop_reason="refusal"))
+    assert main(args, env=ENV, create=refusing, ask=lambda _: "never asked") == 0
+    assert len(refusing.requests) == 1

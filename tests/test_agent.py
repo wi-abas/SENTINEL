@@ -206,3 +206,47 @@ def test_token_budget_stops_before_the_next_call(ws: Workspace) -> None:
     )
     assert answer == "[stopped: the token budget of 1000 is used up]"
     assert len(model.requests) == 2
+
+
+def test_a_session_keeps_the_conversation_for_follow_ups(ws: Workspace) -> None:
+    from sentinel.agent import Session
+
+    model = FakeModel(
+        message(tool_use("read_file", {"path": "notes.txt"}), stop_reason="tool_use"),
+        message(text("It says hello.")),
+        message(text("Second answer.")),
+    )
+    session = Session(create=model, gate=gate(ALLOW), workspace=ws, say=lambda _: None)
+    assert session.ask("first") == "It says hello."
+    assert session.ask("second") == "Second answer."
+    history = model.requests[2]["messages"]
+    assert [m["role"] for m in history] == ["user", "assistant", "user", "assistant", "user"]
+    assert history[-1]["content"] == [{"type": "text", "text": "second"}]
+
+
+def test_a_cut_off_tool_call_is_answered_so_a_follow_up_is_valid(ws: Workspace) -> None:
+    from sentinel.agent import Session
+
+    model = FakeModel(
+        message(tool_use("write_file", {"path": "a"}, "cut"), stop_reason="max_tokens"),
+        message(text("ok")),
+    )
+    session = Session(create=model, gate=gate(ALLOW), workspace=ws)
+    session.ask("first")
+    session.ask("second")
+    last_user = model.requests[1]["messages"][-1]
+    assert last_user["role"] == "user"
+    result, follow_up = last_user["content"]
+    assert result["tool_use_id"] == "cut" and result["is_error"] is True
+    assert follow_up == {"type": "text", "text": "second"}
+    assert not (ws.root / "a").exists()
+
+
+def test_a_refusal_ends_the_session(ws: Workspace) -> None:
+    from sentinel.agent import Session
+
+    model = FakeModel(message(stop_reason="refusal"))
+    session = Session(create=model, gate=gate(ALLOW), workspace=ws)
+    session.ask("first")
+    assert session.closed and "ended" in session.ask("second")
+    assert len(model.requests) == 1

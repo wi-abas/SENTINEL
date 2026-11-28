@@ -62,82 +62,116 @@ class RunStats:
         )
 
 
-def run_task(
-    task: str,
-    *,
-    create: CreateMessage,
-    gate: Gate,
-    workspace: Workspace,
-    model: str = DEFAULT_MODEL,
-    max_turns: int = MAX_TURNS,
-    token_budget: int | None = None,
-    stats: RunStats | None = None,
-    say: Callable[[str], None] = print,
-) -> str:
-    """Work on `task` until the model stops calling tools; return its final text.
+class Session:
+    """One conversation with the model. `ask` can be called again with a follow-up task
+    (`--chat`); the history stays valid for the API between asks."""
 
-    `create` is `anthropic.Anthropic().beta.messages.create` (a fake in tests).
-    `token_budget`: stop before the next model call once this many tokens (in + out) were
-    used. It is checked between calls, so one call can go over it."""
-    stats = RunStats() if stats is None else stats
-    tools = workspace.tools()
-    messages: list[dict[str, Any]] = [{"role": "user", "content": task}]
-    for _ in range(max_turns):
-        if token_budget is not None and stats.total_tokens >= token_budget:
-            return f"[stopped: the token budget of {token_budget} is used up]"
-        response = create(
-            model=model,
-            max_tokens=MAX_TOKENS,
-            system=SYSTEM_PROMPT,
-            tools=TOOL_SCHEMAS,
-            messages=messages,
-            output_config={"effort": "high"},
-            betas=[FALLBACK_BETA],
-            fallbacks="default",
-            # Caches the prefix (tools, system prompt, history so far): later turns re-read
-            # it at a fraction of the price.
-            cache_control={"type": "ephemeral"},
-        )
-        stats.turns += 1
-        stats.add_usage(response.usage)
-        # The whole content goes back unchanged (thinking blocks included), as the API wants.
-        messages.append({"role": "assistant", "content": response.content})
-        text = "\n".join(b.text for b in response.content if b.type == "text").strip()
-        if response.stop_reason == "refusal":
-            return "The model declined this task."
-        if response.stop_reason == "max_tokens":
-            # A tool call cut off mid-way may be incomplete: never run it.
-            return (text + "\n" if text else "") + "[stopped: the reply hit the length limit]"
-        if response.stop_reason == "pause_turn":
-            continue
-        uses = [b for b in response.content if b.type == "tool_use"]
-        if not uses:
-            return text
-        if text:
-            say(text)
-        results = []
-        for use in uses:
-            fn = tools.get(use.name)
-            if fn is None:
-                outcome = Outcome(ran=False, text="Not allowed: unknown tool.", is_error=True)
-            else:
-                say(f"→ {use.name}")
-                outcome = gate.run(use.name, use.input, fn)
-                say(f"  {'ran' if outcome.ran else 'refused'}")
-            if outcome.ran:
-                stats.ran += 1
-            else:
-                stats.refused += 1
-            results.append(
-                {
-                    "type": "tool_result",
-                    "tool_use_id": use.id,
-                    "content": _cap(outcome.text),
-                    "is_error": outcome.is_error,
-                }
+    def __init__(
+        self,
+        *,
+        create: CreateMessage,
+        gate: Gate,
+        workspace: Workspace,
+        model: str = DEFAULT_MODEL,
+        max_turns: int = MAX_TURNS,
+        token_budget: int | None = None,
+        stats: RunStats | None = None,
+        say: Callable[[str], None] = print,
+    ) -> None:
+        self.create = create
+        self.gate = gate
+        self.tools = workspace.tools()
+        self.model = model
+        self.max_turns = max_turns
+        self.token_budget = token_budget
+        self.stats = RunStats() if stats is None else stats
+        self.say = say
+        self.messages: list[dict[str, Any]] = []
+        self.closed = False  # after a refusal: start a new session instead
+
+    def _add_user(self, blocks: list[dict[str, Any]]) -> None:
+        """Add to the user turn; two user turns in a row are merged into one."""
+        if self.messages and self.messages[-1]["role"] == "user":
+            self.messages[-1]["content"].extend(blocks)
+        else:
+            self.messages.append({"role": "user", "content": blocks})
+
+    def ask(self, task: str) -> str:
+        """Work on `task` until the model stops calling tools; return its final text.
+
+        `token_budget` counts the whole session and is checked before each model call, so
+        one call can go over it. `max_turns` is per task."""
+        if self.closed:
+            return "[this session has ended: the model declined; start a new one]"
+        self._add_user([{"type": "text", "text": task}])
+        for _ in range(self.max_turns):
+            if self.token_budget is not None and self.stats.total_tokens >= self.token_budget:
+                return f"[stopped: the token budget of {self.token_budget} is used up]"
+            response = self.create(
+                model=self.model,
+                max_tokens=MAX_TOKENS,
+                system=SYSTEM_PROMPT,
+                tools=TOOL_SCHEMAS,
+                messages=self.messages,
+                output_config={"effort": "high"},
+                betas=[FALLBACK_BETA],
+                fallbacks="default",
+                # Caches the prefix (tools, system prompt, history so far): later turns
+                # re-read it at a fraction of the price.
+                cache_control={"type": "ephemeral"},
             )
-        messages.append({"role": "user", "content": results})
-    return f"[stopped: no final answer after {max_turns} turns]"
+            self.stats.turns += 1
+            self.stats.add_usage(response.usage)
+            # The whole content goes back unchanged (thinking blocks included).
+            self.messages.append({"role": "assistant", "content": response.content})
+            text = "\n".join(b.text for b in response.content if b.type == "text").strip()
+            uses = [b for b in response.content if b.type == "tool_use"]
+            if response.stop_reason == "refusal":
+                self.closed = True
+                return "The model declined this task."
+            if response.stop_reason == "max_tokens":
+                # A tool call cut off mid-way may be incomplete: never run it. Answer it
+                # anyway, so a follow-up task still has a valid history.
+                self._add_user(
+                    [_result(u.id, "Not run: the reply was cut off.", True) for u in uses]
+                )
+                return (text + "\n" if text else "") + "[stopped: the reply hit the length limit]"
+            if response.stop_reason == "pause_turn":
+                continue
+            if not uses:
+                return text
+            if text:
+                self.say(text)
+            self._add_user([self._call(use.name, use.id, use.input) for use in uses])
+        return f"[stopped: no final answer after {self.max_turns} turns]"
+
+    def _call(self, name: str, use_id: str, arguments: object) -> dict[str, Any]:
+        fn = self.tools.get(name)
+        if fn is None:
+            outcome = Outcome(ran=False, text="Not allowed: unknown tool.", is_error=True)
+        else:
+            self.say(f"→ {name}")
+            outcome = self.gate.run(name, arguments, fn)
+            self.say(f"  {'ran' if outcome.ran else 'refused'}")
+        if outcome.ran:
+            self.stats.ran += 1
+        else:
+            self.stats.refused += 1
+        return _result(use_id, outcome.text, outcome.is_error)
+
+
+def run_task(task: str, **options: Any) -> str:
+    """One task in a new session (see Session for the options)."""
+    return Session(**options).ask(task)
+
+
+def _result(use_id: str, text: str, is_error: bool) -> dict[str, Any]:
+    return {
+        "type": "tool_result",
+        "tool_use_id": use_id,
+        "content": _cap(text),
+        "is_error": is_error,
+    }
 
 
 def _cap(text: str) -> str:

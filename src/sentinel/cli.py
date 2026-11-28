@@ -9,13 +9,13 @@ import argparse
 import logging
 import os
 import sys
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from pathlib import Path
 
 import anthropic
 from warden.client import DEFAULT_URL, ClientConfigError, WardenClient
 
-from sentinel.agent import DEFAULT_MODEL, MAX_TURNS, CreateMessage, RunStats, run_task
+from sentinel.agent import DEFAULT_MODEL, MAX_TURNS, CreateMessage, RunStats, Session
 from sentinel.doctor import doctor
 from sentinel.gate import APPROVAL_TIMEOUT, Gate
 from sentinel.init import init
@@ -62,6 +62,11 @@ def _parser() -> argparse.ArgumentParser:
         help="stop once this many tokens (in + out) were used (checked between model calls)",
     )
     parser.add_argument(
+        "--chat",
+        action="store_true",
+        help="after the task, keep asking for follow-up tasks in the same conversation",
+    )
+    parser.add_argument(
         "--dry-run",
         action="store_true",
         help="ask Warden about every tool call but run none (no approval waits)",
@@ -89,11 +94,21 @@ def _anthropic_create(api_key: str) -> CreateMessage:  # pragma: no cover (netwo
     return anthropic.Anthropic(api_key=api_key).beta.messages.create
 
 
+def _next_task(ask: Callable[[str], str]) -> str | None:
+    """The next follow-up task, or None to stop (empty line, `exit`, or end of input)."""
+    try:
+        line = ask("\nyou> ").strip()
+    except EOFError:
+        return None
+    return None if line in {"", "exit", "quit"} else line
+
+
 def main(
     argv: list[str] | None = None,
     *,
     env: Mapping[str, str] | None = None,
     create: CreateMessage | None = None,
+    ask: Callable[[str], str] = input,
 ) -> int:
     parser = _parser()
     args = parser.parse_args(argv)
@@ -146,24 +161,28 @@ def main(
     if args.dry_run:
         say("sentinel: dry run: Warden is asked about every tool call, nothing is run")
     stats = RunStats()
+    session = Session(
+        create=create or _anthropic_create(env["ANTHROPIC_API_KEY"]),
+        gate=gate,
+        workspace=workspace,
+        model=args.model,
+        max_turns=args.max_turns,
+        token_budget=args.token_budget,
+        stats=stats,
+        say=say,
+    )
+    task: str | None = args.task
     try:
-        answer = run_task(
-            args.task,
-            create=create or _anthropic_create(env["ANTHROPIC_API_KEY"]),
-            gate=gate,
-            workspace=workspace,
-            model=args.model,
-            max_turns=args.max_turns,
-            token_budget=args.token_budget,
-            stats=stats,
-            say=say,
-        )
+        while task:
+            print(session.ask(task), flush=True)
+            if not args.chat or session.closed:
+                break
+            task = _next_task(ask)
     except KeyboardInterrupt:
         print("sentinel: stopped", file=sys.stderr)
         return 130
     except anthropic.APIError as exc:  # the class name only: no request content
         print(f"sentinel: the Anthropic API call failed ({type(exc).__name__})", file=sys.stderr)
         return 1
-    print(answer)
     say(f"sentinel: {stats.summary()}")
     return 0
