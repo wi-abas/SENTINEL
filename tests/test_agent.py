@@ -1,11 +1,13 @@
 """The model loop, with a scripted model (no network) and a scripted Warden."""
 
 from pathlib import Path
+from typing import Any
 
 import pytest
+from anthropic.types.beta import BetaMessage
 
 from sentinel import agent
-from sentinel.agent import run_task
+from sentinel.agent import RunStats, run_task
 from sentinel.gate import Gate
 from sentinel.tools import Workspace
 from tests.helpers import ALLOW, DENY, FakeModel, FakeWarden, message, text, tool_use
@@ -143,3 +145,64 @@ def test_long_tool_results_are_cut(ws: Workspace, monkeypatch: pytest.MonkeyPatc
     run_task("x", create=model, gate=gate(ALLOW), workspace=ws, say=lambda _: None)
     [result] = results_of(model, 1)
     assert result["content"] == "hello\n[cut: the result was too long]"
+
+
+def usage_message(*content: dict[str, Any], stop_reason: str, **usage: int) -> BetaMessage:
+    reply = message(*content, stop_reason=stop_reason)
+    return reply.model_copy(update={"usage": reply.usage.model_copy(update=usage)})
+
+
+def test_requests_use_prompt_caching(ws: Workspace) -> None:
+    model = FakeModel(message(text("hi")))
+    run_task("x", create=model, gate=gate(ALLOW), workspace=ws)
+    assert model.requests[0]["cache_control"] == {"type": "ephemeral"}
+
+
+def test_stats_count_turns_tools_and_tokens(ws: Workspace) -> None:
+    model = FakeModel(
+        usage_message(
+            tool_use("read_file", {"path": "notes.txt"}, "t1"),
+            tool_use("read_file", {"path": "/etc/passwd"}, "t2"),
+            tool_use("nope", {}, "t3"),
+            stop_reason="tool_use",
+            input_tokens=100,
+            cache_creation_input_tokens=50,
+            output_tokens=20,
+        ),
+        usage_message(
+            text("done"),
+            stop_reason="end_turn",
+            input_tokens=10,
+            cache_read_input_tokens=150,
+            output_tokens=5,
+        ),
+    )
+    stats = RunStats()
+    run_task(
+        "x",
+        create=model,
+        gate=gate(ALLOW, DENY),
+        workspace=ws,
+        stats=stats,
+        say=lambda _: None,
+    )
+    assert (stats.turns, stats.ran, stats.refused) == (2, 1, 2)
+    assert (stats.input_tokens, stats.cache_read_tokens, stats.output_tokens) == (310, 150, 25)
+    assert stats.summary() == (
+        "2 model turns, 1 tool calls ran, 2 refused; tokens: 310 in (150 from cache), 25 out"
+    )
+
+
+def test_token_budget_stops_before_the_next_call(ws: Workspace) -> None:
+    replies = [
+        usage_message(
+            tool_use("list_dir", {}), stop_reason="tool_use", input_tokens=600, output_tokens=0
+        )
+        for _ in range(3)
+    ]
+    model = FakeModel(*replies)
+    answer = run_task(
+        "x", create=model, gate=gate(ALLOW), workspace=ws, token_budget=1000, say=lambda _: None
+    )
+    assert answer == "[stopped: the token budget of 1000 is used up]"
+    assert len(model.requests) == 2

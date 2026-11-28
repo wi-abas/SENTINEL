@@ -15,7 +15,7 @@ from pathlib import Path
 import anthropic
 from warden.client import DEFAULT_URL, ClientConfigError, WardenClient
 
-from sentinel.agent import DEFAULT_MODEL, MAX_TURNS, CreateMessage, run_task
+from sentinel.agent import DEFAULT_MODEL, MAX_TURNS, CreateMessage, RunStats, run_task
 from sentinel.gate import APPROVAL_TIMEOUT, Gate
 from sentinel.tools import Workspace
 
@@ -42,6 +42,11 @@ def _parser() -> argparse.ArgumentParser:
         help=f"seconds to wait for a human approval (default {APPROVAL_TIMEOUT:g})",
     )
     parser.add_argument("--max-turns", type=int, default=MAX_TURNS)
+    parser.add_argument(
+        "--token-budget",
+        type=int,
+        help="stop once this many tokens (in + out) were used (checked between model calls)",
+    )
     parser.add_argument("--verbose", action="store_true", help="log each Warden decision")
     return parser
 
@@ -87,6 +92,7 @@ def main(
         print(text, file=sys.stderr, flush=True)
 
     gate = Gate(warden, approval_timeout=args.approval_timeout, notify=say)
+    stats = RunStats()
     try:
         answer = run_task(
             args.task,
@@ -95,6 +101,8 @@ def main(
             workspace=workspace,
             model=args.model,
             max_turns=args.max_turns,
+            token_budget=args.token_budget,
+            stats=stats,
             say=say,
         )
     except KeyboardInterrupt:
@@ -104,4 +112,5 @@ def main(
         print(f"sentinel: the Anthropic API call failed ({type(exc).__name__})", file=sys.stderr)
         return 1
     print(answer)
+    say(f"sentinel: {stats.summary()}")
     return 0

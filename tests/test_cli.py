@@ -67,13 +67,15 @@ def test_unreachable_warden_never_runs_a_tool(
     assert result["is_error"] is True and "unreachable" in result["content"]
     out = capsys.readouterr()
     assert "Could not write." in out.out
+    assert "2 model turns, 0 tool calls ran, 1 refused" in out.err
     assert "SECRET" not in out.out + out.err
 
 
 def test_warden_url_from_the_environment(tmp_path: Path) -> None:
     model = FakeModel(message(text("hi")))
     env = {**ENV, "WARDEN_URL": f"http://127.0.0.1:{free_port()}"}
-    assert main(["task", "--workspace", str(tmp_path), "--verbose"], env=env, create=model) == 0
+    args = ["task", "--workspace", str(tmp_path), "--verbose", "--token-budget", "5000"]
+    assert main(args, env=env, create=model) == 0
 
 
 def test_api_errors_exit_cleanly(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
