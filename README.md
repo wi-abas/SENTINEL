@@ -21,7 +21,7 @@ New to this? Start with [docs/usage.md](docs/usage.md).
 
 | Tool | What it does | Starter policy |
 |---|---|---|
-| `read_file` | read a text file in the workspace | allow (not `.env` files, not absolute paths) |
+| `read_file` | read a text file in the workspace | allow (not `.env` files, keys or credential files such as `id_rsa`, `*.pem`, `.npmrc`, `.aws`, `.ssh`; not absolute paths) |
 | `list_dir` | list a folder in the workspace | allow |
 | `write_file` | create or overwrite a file in the workspace | a human must approve |
 | `run_command` | run a program (argv list, no shell, 30 s timeout) in the workspace | a human must approve |

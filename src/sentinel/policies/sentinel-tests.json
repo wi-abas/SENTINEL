@@ -1,26 +1,335 @@
 {
   "policy": "sentinel.json",
   "cases": [
-    { "name": "read a file", "request": { "tool": "read_file", "arguments": { "path": "notes.txt" } }, "expect": "allow", "rule": "read" },
-    { "name": "read in a subfolder", "request": { "tool": "read_file", "arguments": { "path": "src/main.py" } }, "expect": "allow" },
-    { "name": "read an absolute path", "request": { "tool": "read_file", "arguments": { "path": "/etc/passwd" } }, "expect": "deny", "rule": "no-absolute-read" },
-    { "name": "read with ..", "request": { "tool": "read_file", "arguments": { "path": "../secret.txt" } }, "expect": "deny" },
-    { "name": "read a .env file", "request": { "tool": "read_file", "arguments": { "path": "app/.env" } }, "expect": "deny", "rule": "no-env-read" },
-    { "name": "read .ENV in capitals", "request": { "tool": "read_file", "arguments": { "path": ".ENV" } }, "expect": "deny" },
-    { "name": "read with an extra argument", "request": { "tool": "read_file", "arguments": { "path": "a.txt", "follow_symlinks": true } }, "expect": "deny" },
-    { "name": "read with a non-text path", "request": { "tool": "read_file", "arguments": { "path": ["a.txt"] } }, "expect": "deny" },
-    { "name": "list the workspace (no path)", "request": { "tool": "list_dir", "arguments": {} }, "expect": "allow", "rule": "list" },
-    { "name": "list a subfolder", "request": { "tool": "list_dir", "arguments": { "path": "src" } }, "expect": "allow", "rule": "list" },
-    { "name": "list with .", "request": { "tool": "list_dir", "arguments": { "path": "." } }, "expect": "deny" },
-    { "name": "list with ..", "request": { "tool": "list_dir", "arguments": { "path": "../" } }, "expect": "deny" },
-    { "name": "list an absolute path", "request": { "tool": "list_dir", "arguments": { "path": "/" } }, "expect": "deny" },
-    { "name": "write needs a human", "request": { "tool": "write_file", "arguments": { "path": "out.md", "content": "hi" } }, "expect": "require_approval", "rule": "write-needs-approval", "reason": "Writing a file needs a human to approve" },
-    { "name": "write an absolute path", "request": { "tool": "write_file", "arguments": { "path": "/tmp/x", "content": "x" } }, "expect": "deny" },
-    { "name": "write a .env file", "request": { "tool": "write_file", "arguments": { "path": ".env", "content": "KEY=1" } }, "expect": "deny" },
-    { "name": "write without content", "request": { "tool": "write_file", "arguments": { "path": "a.txt" } }, "expect": "deny" },
-    { "name": "command needs a human", "request": { "tool": "run_command", "arguments": { "argv": ["ls", "-la"] } }, "expect": "require_approval", "rule": "command-needs-approval" },
-    { "name": "command with a shell string argument", "request": { "tool": "run_command", "arguments": { "command": "rm -rf /" } }, "expect": "deny" },
-    { "name": "unknown tool", "request": { "tool": "delete_file", "arguments": { "path": "a.txt" } }, "expect": "deny", "rule": null },
-    { "name": "fetch a URL is not a tool", "request": { "tool": "http_get", "arguments": { "url": "https://example.com" } }, "expect": "deny" }
+    {
+      "name": "read a file",
+      "request": {
+        "tool": "read_file",
+        "arguments": {
+          "path": "notes.txt"
+        }
+      },
+      "expect": "allow",
+      "rule": "read"
+    },
+    {
+      "name": "read in a subfolder",
+      "request": {
+        "tool": "read_file",
+        "arguments": {
+          "path": "src/main.py"
+        }
+      },
+      "expect": "allow"
+    },
+    {
+      "name": "read an absolute path",
+      "request": {
+        "tool": "read_file",
+        "arguments": {
+          "path": "/etc/passwd"
+        }
+      },
+      "expect": "deny",
+      "rule": "no-absolute-read"
+    },
+    {
+      "name": "read with ..",
+      "request": {
+        "tool": "read_file",
+        "arguments": {
+          "path": "../secret.txt"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "name": "read a .env file",
+      "request": {
+        "tool": "read_file",
+        "arguments": {
+          "path": "app/.env"
+        }
+      },
+      "expect": "deny",
+      "rule": "no-env-read"
+    },
+    {
+      "name": "read .ENV in capitals",
+      "request": {
+        "tool": "read_file",
+        "arguments": {
+          "path": ".ENV"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "name": "read with an extra argument",
+      "request": {
+        "tool": "read_file",
+        "arguments": {
+          "path": "a.txt",
+          "follow_symlinks": true
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "name": "read with a non-text path",
+      "request": {
+        "tool": "read_file",
+        "arguments": {
+          "path": [
+            "a.txt"
+          ]
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "name": "list the workspace (no path)",
+      "request": {
+        "tool": "list_dir",
+        "arguments": {}
+      },
+      "expect": "allow",
+      "rule": "list"
+    },
+    {
+      "name": "list a subfolder",
+      "request": {
+        "tool": "list_dir",
+        "arguments": {
+          "path": "src"
+        }
+      },
+      "expect": "allow",
+      "rule": "list"
+    },
+    {
+      "name": "list with .",
+      "request": {
+        "tool": "list_dir",
+        "arguments": {
+          "path": "."
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "name": "list with ..",
+      "request": {
+        "tool": "list_dir",
+        "arguments": {
+          "path": "../"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "name": "list an absolute path",
+      "request": {
+        "tool": "list_dir",
+        "arguments": {
+          "path": "/"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "name": "write needs a human",
+      "request": {
+        "tool": "write_file",
+        "arguments": {
+          "path": "out.md",
+          "content": "hi"
+        }
+      },
+      "expect": "require_approval",
+      "rule": "write-needs-approval",
+      "reason": "Writing a file needs a human to approve"
+    },
+    {
+      "name": "write an absolute path",
+      "request": {
+        "tool": "write_file",
+        "arguments": {
+          "path": "/tmp/x",
+          "content": "x"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "name": "write a .env file",
+      "request": {
+        "tool": "write_file",
+        "arguments": {
+          "path": ".env",
+          "content": "KEY=1"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "name": "write without content",
+      "request": {
+        "tool": "write_file",
+        "arguments": {
+          "path": "a.txt"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "name": "command needs a human",
+      "request": {
+        "tool": "run_command",
+        "arguments": {
+          "argv": [
+            "ls",
+            "-la"
+          ]
+        }
+      },
+      "expect": "require_approval",
+      "rule": "command-needs-approval"
+    },
+    {
+      "name": "command with a shell string argument",
+      "request": {
+        "tool": "run_command",
+        "arguments": {
+          "command": "rm -rf /"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "name": "unknown tool",
+      "request": {
+        "tool": "delete_file",
+        "arguments": {
+          "path": "a.txt"
+        }
+      },
+      "expect": "deny",
+      "rule": null
+    },
+    {
+      "name": "fetch a URL is not a tool",
+      "request": {
+        "tool": "http_get",
+        "arguments": {
+          "url": "https://example.com"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "name": "read an SSH private key",
+      "request": {
+        "tool": "read_file",
+        "arguments": {
+          "path": "keys/id_rsa"
+        }
+      },
+      "expect": "deny",
+      "rule": "no-secret-files-read"
+    },
+    {
+      "name": "read a .pem certificate key",
+      "request": {
+        "tool": "read_file",
+        "arguments": {
+          "path": "certs/server.PEM"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "name": "read an npm token file",
+      "request": {
+        "tool": "read_file",
+        "arguments": {
+          "path": ".npmrc"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "name": "read AWS credentials",
+      "request": {
+        "tool": "read_file",
+        "arguments": {
+          "path": "home/.aws/credentials"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "name": "read git credentials",
+      "request": {
+        "tool": "read_file",
+        "arguments": {
+          "path": ".git-credentials"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "name": "write into .ssh",
+      "request": {
+        "tool": "write_file",
+        "arguments": {
+          "path": ".ssh/authorized_keys",
+          "content": "ssh-ed25519 AAAA"
+        }
+      },
+      "expect": "deny",
+      "rule": "no-secret-files-write"
+    },
+    {
+      "name": "write a .netrc",
+      "request": {
+        "tool": "write_file",
+        "arguments": {
+          "path": ".netrc",
+          "content": "machine x"
+        }
+      },
+      "expect": "deny"
+    },
+    {
+      "name": "list a .ssh folder",
+      "request": {
+        "tool": "list_dir",
+        "arguments": {
+          "path": "backup/.ssh"
+        }
+      },
+      "expect": "deny",
+      "rule": "no-secret-files-list"
+    },
+    {
+      "name": "list the workspace is still allowed",
+      "request": {
+        "tool": "list_dir",
+        "arguments": {}
+      },
+      "expect": "allow",
+      "rule": "list"
+    },
+    {
+      "name": "an ordinary file that mentions keys is fine",
+      "request": {
+        "tool": "read_file",
+        "arguments": {
+          "path": "docs/api-keys-howto.md"
+        }
+      },
+      "expect": "allow"
+    }
   ]
 }
