@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Read-only: this workflow only checks code, it never writes to the repo.
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        python: ["3.12", "3.13"]
+    name: check (Python ${{ matrix.python }})
+    env:
+      # The Warden commit SENTINEL is tested with (README: "SENTINEL's own copy of Warden").
+      WARDEN_COMMIT: 4783fe5
+    steps:
+      # Actions are pinned to exact commits (a tag can be moved), the same pins as Warden's CI.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Get SENTINEL's pinned copy of Warden
+        run: |
+          git clone --quiet https://github.com/wi-abas/agent-warden vendor/agent-warden
+          git -C vendor/agent-warden checkout --quiet --detach "$WARDEN_COMMIT"
+      - name: Install (exactly the locked versions)
+        run: uv sync --locked
+      - name: Lint
+        run: uv run ruff check .
+      - name: Format
+        run: uv run ruff format --check .
+      - name: Types
+        run: uv run mypy
+      - name: Tests (includes warden check --strict and warden test on the starter policy)
+        run: uv run pytest --cov
+      - name: Demo (no terminal, so nobody can approve the write)
+        run: uv run python examples/demo.py < /dev/null
