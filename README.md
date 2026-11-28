@@ -95,6 +95,7 @@ uv run warden test policies/sentinel-tests.json
 | `src/sentinel/agent.py` | the model loop: model proposes tool calls, results go back |
 | `src/sentinel/gate.py` | the checkpoint: freeze arguments, ask Warden, wait for approval, run only on allow |
 | `src/sentinel/doctor.py` | `sentinel --doctor`: setup checks, one harmless question to Warden |
+| `src/sentinel/redact.py` | replaces SENTINEL's own key and token in tool results and printed text |
 | `src/sentinel/runlog.py` | `--log-file`: one JSON line per tool call, no arguments |
 | `src/sentinel/sandbox.py` | `--sandbox docker`: the locked-down `docker run` command |
 | `src/sentinel/tools.py` | the four tools, confined to the workspace; bounded commands |

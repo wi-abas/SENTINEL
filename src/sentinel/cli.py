@@ -19,6 +19,7 @@ from sentinel.agent import DEFAULT_MODEL, MAX_TURNS, CreateMessage, RunStats, Se
 from sentinel.doctor import doctor
 from sentinel.gate import APPROVAL_TIMEOUT, Gate
 from sentinel.init import init
+from sentinel.redact import Redactor
 from sentinel.runlog import RunLog
 from sentinel.sandbox import DEFAULT_IMAGE, DockerSandbox
 from sentinel.tools import Workspace
@@ -170,6 +171,7 @@ def main(
         token_budget=args.token_budget,
         stats=stats,
         say=say,
+        redact=Redactor(env[name] for name in REQUIRED_ENV),
     )
     task: str | None = args.task
     try:

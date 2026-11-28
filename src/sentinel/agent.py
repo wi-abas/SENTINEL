@@ -11,6 +11,7 @@ from typing import Any
 from anthropic.types.beta import BetaMessage, BetaUsage
 
 from sentinel.gate import Gate, Outcome
+from sentinel.redact import Redactor
 from sentinel.tools import TOOL_SCHEMAS, Workspace
 
 DEFAULT_MODEL = "claude-opus-5-5"
@@ -77,8 +78,11 @@ class Session:
         token_budget: int | None = None,
         stats: RunStats | None = None,
         say: Callable[[str], None] = print,
+        redact: Callable[[str], str] | None = None,
     ) -> None:
         self.create = create
+        # Applied to tool results and to the model's text we print (see redact.py).
+        self.redact = redact or Redactor()
         self.gate = gate
         self.tools = workspace.tools()
         self.model = model
@@ -124,7 +128,9 @@ class Session:
             self.stats.add_usage(response.usage)
             # The whole content goes back unchanged (thinking blocks included).
             self.messages.append({"role": "assistant", "content": response.content})
-            text = "\n".join(b.text for b in response.content if b.type == "text").strip()
+            text = self.redact(
+                "\n".join(b.text for b in response.content if b.type == "text").strip()
+            )
             uses = [b for b in response.content if b.type == "tool_use"]
             if response.stop_reason == "refusal":
                 self.closed = True
@@ -157,7 +163,7 @@ class Session:
             self.stats.ran += 1
         else:
             self.stats.refused += 1
-        return _result(use_id, outcome.text, outcome.is_error)
+        return _result(use_id, self.redact(outcome.text), outcome.is_error)
 
 
 def run_task(task: str, **options: Any) -> str:

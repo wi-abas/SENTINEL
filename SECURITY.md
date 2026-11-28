@@ -22,6 +22,8 @@ what an attacker could do with it.
   and no secrets in their environment. With `--sandbox docker`: no network, read-only
   image, no capabilities, resource limits, only the workspace mounted.
 - Tool arguments, tool output and keys are never logged.
+- SENTINEL's own API key and agent token are replaced with `[redacted]` in every tool result
+  and in everything printed from the model (exact values only).
 
 Each promise has tests; the full list is in [docs/design/harness.md](docs/design/harness.md).
 
