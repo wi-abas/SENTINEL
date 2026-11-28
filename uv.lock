@@ -9,7 +9,7 @@ resolution-markers = [
 [[package]]
 name = "agent-warden"
 version = "0.5.0"
-source = { editable = "/Users/wissamabas/Projects/WARDEN" }
+source = { editable = "vendor/agent-warden" }
 dependencies = [
     { name = "fastapi" },
     { name = "pydantic" },
@@ -881,7 +881,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "agent-warden", editable = "/Users/wissamabas/Projects/WARDEN" },
+    { name = "agent-warden", editable = "vendor/agent-warden" },
     { name = "anthropic", specifier = ">=2.14.0" },
 ]
 

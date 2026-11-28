@@ -24,14 +24,17 @@ sentinel "summarise notes.txt into summary.md"
 | `run_command` | run a program (argv list, no shell, 30 s timeout) in the workspace | a human must approve |
 
 The file tools only work inside the workspace folder (default `./workspace`) and refuse
-`..`, absolute paths and symlinks, whatever Warden said.
+`..`, absolute paths, symlinks, hard-linked files and named pipes, whatever Warden said.
 
 ## Quickstart
 
-You need [uv](https://docs.astral.sh/uv/), Python 3.12+, and a local checkout of Warden at
-`~/Projects/WARDEN` (SENTINEL uses it as a path dependency; it isn't on PyPI yet).
+You need [uv](https://docs.astral.sh/uv/) and Python 3.12+. Warden isn't on PyPI yet, so
+SENTINEL uses its own pinned clone of it in `vendor/agent-warden` (git-ignored) as a path
+dependency:
 
 ```sh
+git clone https://github.com/wi-abas/agent-warden vendor/agent-warden
+git -C vendor/agent-warden checkout --detach 4783fe5   # the commit SENTINEL was tested with
 uv sync
 
 # 1. Create an agent token for SENTINEL (printed once; warden-agents.json is git-ignored)

@@ -11,3 +11,4 @@ MORNING.md
 .ruff_cache/
 .DS_Store
 workspace/
+vendor/

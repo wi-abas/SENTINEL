@@ -48,7 +48,7 @@ skip_covered = true
 fail_under = 95
 
 [tool.uv.sources]
-agent-warden = { path = "/Users/wissamabas/Projects/WARDEN", editable = true }
+agent-warden = { path = "vendor/agent-warden", editable = true }
 
 [dependency-groups]
 dev = [
