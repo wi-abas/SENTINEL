@@ -1,0 +1,89 @@
+# SENTINEL
+
+A small AI agent harness that asks [Warden](https://github.com/wi-abas/agent-warden)
+before **every** tool call, and runs a tool only if Warden answers exactly `allow`.
+
+```
+sentinel "summarise notes.txt into summary.md"
+   → read_file   allowed by policy        → runs
+   → write_file  needs a human            → you approve with `warden approvals approve ...`
+   → anything Warden denies, or Warden down → doesn't run
+```
+
+> **Status: first version, for your own machine.** `run_command` is **not a sandbox**: an
+> approved command runs as your user. Read [docs/design/harness.md](docs/design/harness.md)
+> for what SENTINEL protects against and what it doesn't.
+
+## Tools
+
+| Tool | What it does | Starter policy |
+|---|---|---|
+| `read_file` | read a text file in the workspace | allow (not `.env` files, not absolute paths) |
+| `list_dir` | list a folder in the workspace | allow |
+| `write_file` | create or overwrite a file in the workspace | a human must approve |
+| `run_command` | run a program (argv list, no shell, 30 s timeout) in the workspace | a human must approve |
+
+The file tools only work inside the workspace folder (default `./workspace`) and refuse
+`..`, absolute paths and symlinks, whatever Warden said.
+
+## Quickstart
+
+You need [uv](https://docs.astral.sh/uv/), Python 3.12+, and a local checkout of Warden at
+`~/Projects/WARDEN` (SENTINEL uses it as a path dependency; it isn't on PyPI yet).
+
+```sh
+uv sync
+
+# 1. Create an agent token for SENTINEL (printed once; warden-agents.json is git-ignored)
+uv run warden agent add sentinel --agents warden-agents.json
+
+# 2. Terminal A: start Warden with SENTINEL's policy
+WARDEN_ADMIN_KEY="$(openssl rand -hex 32)"; echo "admin key: $WARDEN_ADMIN_KEY"
+WARDEN_ADMIN_KEY=$WARDEN_ADMIN_KEY uv run warden serve \
+  --policy policies/sentinel.json --agents warden-agents.json
+
+# 3. Terminal B: run the agent (keys only in the environment, never in a file)
+export ANTHROPIC_API_KEY=sk-ant-...
+export WARDEN_AGENT_TOKEN=wdn_...        # from step 1
+mkdir -p workspace && echo "Buy milk. Call Sam." > workspace/notes.txt
+uv run sentinel "Summarise notes.txt into summary.md"
+
+# 4. Terminal C: when SENTINEL prints an approval id, review the full action and decide
+export WARDEN_ADMIN_KEY=<the admin key from terminal A>
+uv run warden approvals approve <approval id>      # shows the action, asks [y/N]
+```
+
+Options: `--workspace DIR`, `--warden-url URL` (or `WARDEN_URL`), `--model`,
+`--approval-timeout SECONDS` (default 300), `--max-turns N` (default 30), `--verbose`
+(logs each decision: tool name and decision only, never arguments).
+
+Check the policy does what you expect:
+
+```sh
+uv run warden check policies/sentinel.json --strict
+uv run warden test policies/sentinel-tests.json
+```
+
+## How it works
+
+| File | Purpose |
+|---|---|
+| `src/sentinel/cli.py` | the `sentinel` command: settings, refuses to start without both secrets |
+| `src/sentinel/agent.py` | the model loop: model proposes tool calls, results go back |
+| `src/sentinel/gate.py` | the checkpoint: freeze arguments, ask Warden, wait for approval, run only on allow |
+| `src/sentinel/tools.py` | the four tools, confined to the workspace; bounded commands |
+| `policies/sentinel.json` | starter Warden policy (default deny) |
+| `policies/sentinel-tests.json` | `warden test` cases for it |
+| `docs/design/harness.md` | design, threat model, what it doesn't cover |
+
+## Development
+
+```sh
+uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest --cov
+```
+
+Tests never use the network: the model is scripted. The integration tests start a real
+`warden serve` on 127.0.0.1 with a temporary agents file and database. Coverage gate: 95%.
+
+If you ever publish this: the name `sentinel` is almost certainly taken on PyPI; use an
+install name like `sentinel-agent` and keep `sentinel` as the command.

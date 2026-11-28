@@ -1,0 +1,107 @@
+"""The `sentinel` command: read settings, refuse to start without the two secrets, run.
+
+export ANTHROPIC_API_KEY=...        # never in a file
+export WARDEN_AGENT_TOKEN=wdn_...   # from `warden agent add sentinel`
+sentinel "summarise notes.txt into summary.md"
+"""
+
+import argparse
+import logging
+import os
+import sys
+from collections.abc import Mapping
+from pathlib import Path
+
+import anthropic
+from warden.client import DEFAULT_URL, ClientConfigError, WardenClient
+
+from sentinel.agent import DEFAULT_MODEL, MAX_TURNS, CreateMessage, run_task
+from sentinel.gate import APPROVAL_TIMEOUT, Gate
+from sentinel.tools import Workspace
+
+REQUIRED_ENV = ("ANTHROPIC_API_KEY", "WARDEN_AGENT_TOKEN")
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="sentinel",
+        description="Run an AI agent whose every tool call is checked by Warden.",
+    )
+    parser.add_argument("task", help="what the agent should do")
+    parser.add_argument(
+        "--workspace",
+        default="workspace",
+        help="the only folder the agent may use (default ./workspace, created if missing)",
+    )
+    parser.add_argument("--warden-url", help=f"Warden's URL (default WARDEN_URL or {DEFAULT_URL})")
+    parser.add_argument("--model", default=DEFAULT_MODEL, help=f"default {DEFAULT_MODEL}")
+    parser.add_argument(
+        "--approval-timeout",
+        type=float,
+        default=APPROVAL_TIMEOUT,
+        help=f"seconds to wait for a human approval (default {APPROVAL_TIMEOUT:g})",
+    )
+    parser.add_argument("--max-turns", type=int, default=MAX_TURNS)
+    parser.add_argument("--verbose", action="store_true", help="log each Warden decision")
+    return parser
+
+
+def _anthropic_create(api_key: str) -> CreateMessage:  # pragma: no cover (network)
+    return anthropic.Anthropic(api_key=api_key).beta.messages.create
+
+
+def main(
+    argv: list[str] | None = None,
+    *,
+    env: Mapping[str, str] | None = None,
+    create: CreateMessage | None = None,
+) -> int:
+    args = _parser().parse_args(argv)
+    env = os.environ if env is None else env
+    missing = [name for name in REQUIRED_ENV if not env.get(name)]
+    if missing:
+        print(
+            f"sentinel: not starting: set {' and '.join(missing)} in the environment "
+            "(never in a file). WARDEN_AGENT_TOKEN comes from `warden agent add sentinel`.",
+            file=sys.stderr,
+        )
+        return 2
+    logging.basicConfig(
+        level=logging.INFO if args.verbose else logging.WARNING,
+        format="sentinel: %(message)s",
+        stream=sys.stderr,
+    )
+    try:
+        warden = WardenClient(
+            args.warden_url or env.get("WARDEN_URL") or DEFAULT_URL,
+            token=env["WARDEN_AGENT_TOKEN"],
+        )
+    except ClientConfigError as exc:
+        print(f"sentinel: {exc}", file=sys.stderr)
+        return 2
+    root = Path(args.workspace)
+    root.mkdir(exist_ok=True)
+    workspace = Workspace(root)
+
+    def say(text: str) -> None:
+        print(text, file=sys.stderr, flush=True)
+
+    gate = Gate(warden, approval_timeout=args.approval_timeout, notify=say)
+    try:
+        answer = run_task(
+            args.task,
+            create=create or _anthropic_create(env["ANTHROPIC_API_KEY"]),
+            gate=gate,
+            workspace=workspace,
+            model=args.model,
+            max_turns=args.max_turns,
+            say=say,
+        )
+    except KeyboardInterrupt:
+        print("sentinel: stopped", file=sys.stderr)
+        return 130
+    except anthropic.APIError as exc:  # the class name only: no request content
+        print(f"sentinel: the Anthropic API call failed ({type(exc).__name__})", file=sys.stderr)
+        return 1
+    print(answer)
+    return 0

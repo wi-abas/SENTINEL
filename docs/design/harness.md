@@ -86,12 +86,17 @@ second, weaker view and would put possibly-secret arguments in the terminal scro
 | Tool | Arguments | Starter policy |
 |---|---|---|
 | `read_file` | `path` (relative to the workspace) | allow |
-| `list_dir` | `path` (relative; `"."` is the workspace) | allow |
+| `list_dir` | `path` (relative; leave it out for the workspace itself) **(changed)** | allow |
 | `write_file` | `path`, `content` | require_approval |
 | `run_command` | `argv` (list of strings) | require_approval |
 
 Anything else: denied by default (Warden's default deny), and SENTINEL refuses unknown tool
 names before asking.
+
+**(changed)** The plan was `list_dir(".")` for the workspace itself. Warden refuses any path
+with a `.` part as soon as a rule compares it (it can't tell a harmless `.` from a trick), and
+the starter policy has a deny rule comparing `list_dir`'s path. So `path` is optional instead,
+and that deny rule has an `exists` condition.
 
 The file tools resolve every path against the workspace folder and refuse:
 absolute paths, `..` that leaves the workspace, and **any symlink** on the way (checked
