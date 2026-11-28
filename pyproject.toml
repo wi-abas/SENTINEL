@@ -53,6 +53,7 @@ agent-warden = { path = "vendor/agent-warden", editable = true }
 
 [dependency-groups]
 dev = [
+    "hypothesis>=6.170.22",
     "mypy>=2.4.1",
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
