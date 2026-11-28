@@ -1,14 +1,49 @@
-.venv/
-__pycache__/
+# --- Secrets: never commit these -------------------------------------------------------
 .env
-*.db
+.env.*
+!.env.example
+.envrc
+*.pem
+*.key
+*.p12
 *.hash-key
 warden-agents.json
+*agents*.json
+!policies/*.json
+secrets/
+
+# --- Warden's audit database (it holds action hashes and approval state) ----------------
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# --- Local files: notes, the agent's workspace, run logs --------------------------------
 MORNING.md
+workspace/
+*.log
+*.jsonl
+
+# --- SENTINEL's own clone of Warden (see README: clone it into vendor/) -----------------
+vendor/
+
+# --- Python / tools ----------------------------------------------------------------------
+.venv/
+__pycache__/
+*.egg-info/
+build/
+dist/
 .coverage
+coverage.xml
+htmlcov/
 .mypy_cache/
 .pytest_cache/
 .ruff_cache/
+.hypothesis/
+
+# --- OS / editors ------------------------------------------------------------------------
 .DS_Store
-workspace/
-vendor/
+.idea/
+.vscode/
