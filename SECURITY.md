@@ -24,10 +24,14 @@ what an attacker could do with it.
 - Tool arguments, tool output and keys are never logged.
 - SENTINEL's own API key and agent token are replaced with `[redacted]` in every tool result
   and in everything printed from the model (exact values only).
+- The starter policy denies common secret files and Warden's own files (agents file, audit
+  database and hash key, the policy).
 - Model text is printed with control characters made visible (`\x1b`), so a prompt
   injection can't use terminal escape sequences to hide lines or fake an approval message.
 
-Each promise has tests; the full list is in [docs/design/harness.md](docs/design/harness.md).
+Each promise has tests, and `scripts/mutation_check.py` proves the tests catch a broken rule.
+The full list is in [docs/design/harness.md](docs/design/harness.md); the latest review is
+[docs/security-audit-2026-11-28.md](docs/security-audit-2026-11-28.md).
 
 ## What it doesn't protect against
 

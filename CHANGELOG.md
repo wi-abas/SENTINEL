@@ -17,5 +17,18 @@ First version.
 - Prompt caching and a run summary (turns, tool calls, tokens).
 - Starter policy (default deny) with `warden test` cases, both checked in the test suite.
 - `examples/demo.py`: a scripted model against a real Warden; you approve the write.
-- Tests: unit, property-based (Hypothesis) path confinement, and integration tests against
-  a real `warden serve`. Coverage gate 95% (currently 100%).
+- `--tools` (offer only some tools), `--command-timeout`, `--version`.
+- Model text is printed terminal-safe (control characters, bidi overrides and zero-width
+  characters made visible), so a prompt injection can't fake an approval message.
+- SENTINEL's own API key and token are redacted from tool results and printed text.
+- Starter policy also denies common secret files (SSH/GPG keys, `.pem`, `.npmrc`, `.netrc`,
+  `.pypirc`, AWS and git credentials) and Warden's own files; `--doctor` warns about them.
+- Binary files aren't shown to the model; at most 50 MB written per run.
+- API requests are streamed (64k reply limit).
+- `examples/policies/`: read-only and drafts variants with tests.
+- Tests: unit, property-based (Hypothesis) path confinement, integration tests against a
+  real `warden serve`, real-SDK tests against a fake streaming API, and an end-to-end test
+  with a human approval. Coverage gate 95% (currently 100%).
+- `scripts/mutation_check.py`: every security rule broken on purpose must fail a test
+  (24/24); CI runs it weekly, plus a weekly dependency audit (pip-audit).
+- `docs/usage.md` (beginner's guide) and `docs/security-audit-2026-11-28.md`.
