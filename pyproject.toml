@@ -1,0 +1,59 @@
+[project]
+name = "sentinel"
+version = "0.1.0"
+description = "A small AI agent harness that asks Warden before every tool call"
+readme = "README.md"
+authors = [
+    { name = "Wissam Abas" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "agent-warden",
+    "anthropic>=2.14.0",
+]
+
+[project.scripts]
+sentinel = "sentinel.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.13.9,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+# E/F: errors, I: import order, B: common bugs, UP: modern syntax, S: security checks
+select = ["E", "F", "I", "B", "UP", "S"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]  # assert is how pytest works
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--strict-markers"
+
+[tool.mypy]
+files = ["src", "tests"]
+strict = true
+
+[tool.coverage.run]
+source = ["sentinel"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+fail_under = 95
+
+[tool.uv.sources]
+agent-warden = { path = "/Users/wissamabas/Projects/WARDEN", editable = true }
+
+[dependency-groups]
+dev = [
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.6",
+]

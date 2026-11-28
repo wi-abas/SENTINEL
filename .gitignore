@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+.env
+*.db
+*.hash-key
+warden-agents.json
+MORNING.md
+.coverage
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.DS_Store
+workspace/
