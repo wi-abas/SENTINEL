@@ -112,7 +112,7 @@ workspace, with a timeout (30 s, then the whole process group is killed), an out
 `HOME`, `LANG`, `TMPDIR`. In particular the child does *not* inherit `ANTHROPIC_API_KEY` or
 `WARDEN_AGENT_TOKEN`.
 
-**`run_command` is not a sandbox.** An approved command runs as your user and can read your
+**Without `--sandbox docker`, `run_command` is not a sandbox.** An approved command runs as your user and can read your
 home folder, use the network and change files outside the workspace (`argv` like
 `["python", "-c", "..."]` can do anything). Approval is the only real control. See
 "A container option" below.
@@ -150,7 +150,7 @@ tool name, the decision and Warden's reason, never arguments, tool output or key
   Warden's agents file.
 - **The model's final text.** It is printed as-is; it can be wrong or misleading.
 
-## A container option (proposed, not built)
+## A container option **(changed: built, `--sandbox docker`, see `src/sentinel/sandbox.py`)**
 
 To make `run_command` a real boundary, run it in a throwaway container instead of on the host:
 

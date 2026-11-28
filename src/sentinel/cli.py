@@ -20,6 +20,7 @@ from sentinel.doctor import doctor
 from sentinel.gate import APPROVAL_TIMEOUT, Gate
 from sentinel.init import init
 from sentinel.runlog import RunLog
+from sentinel.sandbox import DEFAULT_IMAGE, DockerSandbox
 from sentinel.tools import Workspace
 
 REQUIRED_ENV = ("ANTHROPIC_API_KEY", "WARDEN_AGENT_TOKEN")
@@ -64,6 +65,17 @@ def _parser() -> argparse.ArgumentParser:
         "--dry-run",
         action="store_true",
         help="ask Warden about every tool call but run none (no approval waits)",
+    )
+    parser.add_argument(
+        "--sandbox",
+        choices=["none", "docker"],
+        default="none",
+        help="where approved commands run: directly (none, default) or in a docker container",
+    )
+    parser.add_argument(
+        "--sandbox-image",
+        default=DEFAULT_IMAGE,
+        help=f"container image for --sandbox docker (default {DEFAULT_IMAGE})",
     )
     parser.add_argument(
         "--log-file",
@@ -113,7 +125,8 @@ def main(
         return 2
     root = Path(args.workspace)
     root.mkdir(exist_ok=True)
-    workspace = Workspace(root)
+    sandbox = DockerSandbox(image=args.sandbox_image) if args.sandbox == "docker" else None
+    workspace = Workspace(root, sandbox=sandbox)
 
     def say(text: str) -> None:
         print(text, file=sys.stderr, flush=True)

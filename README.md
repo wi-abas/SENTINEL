@@ -10,8 +10,9 @@ sentinel "summarise notes.txt into summary.md"
    → anything Warden denies, or Warden down → doesn't run
 ```
 
-> **Status: first version, for your own machine.** `run_command` is **not a sandbox**: an
-> approved command runs as your user. Read [docs/design/harness.md](docs/design/harness.md)
+> **Status: first version, for your own machine.** By default `run_command` is **not a
+> sandbox**: an approved command runs as your user. Use `--sandbox docker` to run commands
+> in a locked-down container instead. Read [docs/design/harness.md](docs/design/harness.md)
 > for what SENTINEL protects against and what it doesn't.
 
 ## Tools
@@ -69,6 +70,8 @@ Options:
 | `--max-turns N` | model turns per task (default 30) |
 | `--token-budget N` | stop once N tokens (in + out) were used; checked between model calls |
 | `--dry-run` | ask Warden about every call, run nothing, never wait. Warden still records each question, and a `require_approval` call still creates a pending approval (it expires after 15 minutes; don't approve it unless you want that exact action to be allowed once) |
+| `--sandbox docker` | run each approved command in a throwaway container: no network, read-only image, no Linux capabilities, process/memory/CPU limits, your uid, only the workspace mounted. Needs Docker running |
+| `--sandbox-image IMAGE` | the image for `--sandbox docker` (default `python:3.12-slim`) |
 | `--log-file FILE` | append one JSON line per tool call: time, tool, decision, whether it ran, and Warden's `action_hash` (to find the row in Warden's audit log). Never arguments or output. Mode 600 |
 | `--doctor` | check the setup without calling the model |
 | `--verbose` | log each decision: tool name and decision only, never arguments |
@@ -92,6 +95,7 @@ uv run warden test policies/sentinel-tests.json
 | `src/sentinel/gate.py` | the checkpoint: freeze arguments, ask Warden, wait for approval, run only on allow |
 | `src/sentinel/doctor.py` | `sentinel --doctor`: setup checks, one harmless question to Warden |
 | `src/sentinel/runlog.py` | `--log-file`: one JSON line per tool call, no arguments |
+| `src/sentinel/sandbox.py` | `--sandbox docker`: the locked-down `docker run` command |
 | `src/sentinel/tools.py` | the four tools, confined to the workspace; bounded commands |
 | `src/sentinel/policies/sentinel.json` | starter Warden policy (default deny); `sentinel --init` copies it to `./policies/` |
 | `src/sentinel/policies/sentinel-tests.json` | `warden test` cases for it |

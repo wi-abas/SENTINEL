@@ -20,6 +20,8 @@ from collections.abc import Callable
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+from sentinel.sandbox import DOCKER_ENV_KEYS, DockerSandbox
+
 MAX_READ_BYTES = 256 * 1024
 MAX_WRITE_BYTES = 1024 * 1024
 MAX_DIR_ENTRIES = 1000
@@ -49,12 +51,14 @@ class Workspace:
         *,
         command_timeout: float = COMMAND_TIMEOUT,
         max_output: int = MAX_OUTPUT_BYTES,
+        sandbox: DockerSandbox | None = None,
     ) -> None:
         self.root = root.resolve(strict=True)
         if not self.root.is_dir():
             raise ValueError("the workspace must be a folder")
         self.command_timeout = command_timeout
         self.max_output = max_output
+        self.sandbox = sandbox  # None: commands run directly on this machine
 
     def tools(self) -> dict[str, Callable[..., str]]:
         return {
@@ -163,7 +167,11 @@ class Workspace:
         if not isinstance(argv, list) or not argv:
             raise ToolError("argv must be a non-empty list of strings")
         args = [_text(a, "every argv item") for a in argv]
-        env = {k: os.environ[k] for k in CHILD_ENV_KEYS if k in os.environ}
+        keys = CHILD_ENV_KEYS + (DOCKER_ENV_KEYS if self.sandbox else ())
+        env = {k: os.environ[k] for k in keys if k in os.environ}
+        container = None
+        if self.sandbox is not None:
+            args, container = self.sandbox.command(args, self.root)
         try:
             # shell=False: argv goes straight to exec, no shell parses it. The command
             # itself was approved by a human through Warden (see gate.py).
@@ -178,6 +186,10 @@ class Workspace:
                 shell=False,
             )
         except FileNotFoundError:
+            if container is not None:
+                raise ToolError(
+                    "docker not found: install Docker or run without --sandbox"
+                ) from None
             raise ToolError("command not found") from None
         except OSError:
             raise ToolError("can't start that command") from None
@@ -189,6 +201,8 @@ class Workspace:
             process.wait(timeout=self.command_timeout)
         except subprocess.TimeoutExpired:
             timed_out = True
+            if self.sandbox is not None and container is not None:
+                self.sandbox.kill(container, env)  # killing the client leaves it running
             _kill_group(process.pid)
             process.wait()
         # Also after a normal exit: nothing the command started in the background may keep
