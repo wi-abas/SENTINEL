@@ -165,6 +165,12 @@ MUTANTS = [
         "        if False:\n            return Outcome(",
     ),
     Mutant(
+        "cli: print raw escape sequences from the model",
+        "cli.py",
+        "            print(terminal_safe(session.ask(task)), flush=True)",
+        "            print(session.ask(task), flush=True)",
+    ),
+    Mutant(
         "cli: start without secrets",
         "cli.py",
         "    if missing:",

@@ -20,7 +20,7 @@ from sentinel.agent import DEFAULT_MODEL, MAX_TURNS, CreateMessage, RunStats, Se
 from sentinel.doctor import doctor
 from sentinel.gate import APPROVAL_TIMEOUT, Gate
 from sentinel.init import init
-from sentinel.redact import Redactor
+from sentinel.redact import Redactor, terminal_safe
 from sentinel.runlog import RunLog
 from sentinel.sandbox import DEFAULT_IMAGE, DockerSandbox
 from sentinel.tools import COMMAND_TIMEOUT, TOOL_SCHEMAS, Workspace
@@ -174,8 +174,8 @@ def main(
     sandbox = DockerSandbox(image=args.sandbox_image) if args.sandbox == "docker" else None
     workspace = Workspace(root, sandbox=sandbox, command_timeout=args.command_timeout)
 
-    def say(text: str) -> None:
-        print(text, file=sys.stderr, flush=True)
+    def say(text: str) -> None:  # everything printed may contain model text: make it inert
+        print(terminal_safe(text), file=sys.stderr, flush=True)
 
     try:
         run_log = RunLog(Path(args.log_file), dry_run=args.dry_run) if args.log_file else None
@@ -207,7 +207,7 @@ def main(
     task: str | None = args.task
     try:
         while task:
-            print(session.ask(task), flush=True)
+            print(terminal_safe(session.ask(task)), flush=True)
             if not args.chat or session.closed:
                 break
             task = _next_task(ask)

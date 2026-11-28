@@ -24,6 +24,8 @@ what an attacker could do with it.
 - Tool arguments, tool output and keys are never logged.
 - SENTINEL's own API key and agent token are replaced with `[redacted]` in every tool result
   and in everything printed from the model (exact values only).
+- Model text is printed with control characters made visible (`\x1b`), so a prompt
+  injection can't use terminal escape sequences to hide lines or fake an approval message.
 
 Each promise has tests; the full list is in [docs/design/harness.md](docs/design/harness.md).
 

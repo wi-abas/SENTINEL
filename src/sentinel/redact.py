@@ -23,3 +23,31 @@ class Redactor:
         for secret in self.secrets:
             text = text.replace(secret, "[redacted]")
         return text
+
+
+def terminal_safe(text: str) -> str:
+    """Show control characters as visible escapes before printing model text.
+
+    A file the model reads can make it output escape sequences (ESC [ ...) that move the
+    cursor, erase lines or recolour the screen, for example to hide a line or to fake an
+    "approved" message next to SENTINEL's real approval prompt. Only newline and tab are
+    kept; every other control character (C0, DEL, C1, and the Unicode line/paragraph
+    separators and bidi overrides) is printed as `\\xNN` / `\\uNNNN` instead.
+    """
+    out = []
+    for char in text:
+        code = ord(char)
+        if char in "\n\t":
+            out.append(char)
+        elif code < 0x20 or 0x7F <= code < 0xA0:
+            out.append(f"\\x{code:02x}")
+        elif char in _INVISIBLE:
+            out.append(f"\\u{code:04x}")
+        else:
+            out.append(char)
+    return "".join(out)
+
+
+# Characters that reorder or hide text on screen (bidi overrides and isolates, line and
+# paragraph separators, zero-width characters).
+_INVISIBLE = frozenset("​‌‍‎‏  ‪‫‬‭‮⁦⁧⁨⁩﻿")
