@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/wi-abas/SENTINEL/actions/workflows/ci.yml/badge.svg)](https://github.com/wi-abas/SENTINEL/actions/workflows/ci.yml)
 
-A small AI agent harness that asks [Warden](https://github.com/wi-abas/agent-warden)
+A small AI agent harness that asks [Warden](https://github.com/wi-abas/AGENTWARDEN)
 before **every** tool call, and runs a tool only if Warden answers exactly `allow`.
 
 ```
@@ -37,12 +37,12 @@ Binary files aren't shown to the model, and one run can write at most 50 MB in t
 ## Quickstart
 
 You need [uv](https://docs.astral.sh/uv/) and Python 3.12+. Warden isn't on PyPI yet, so
-SENTINEL uses its own pinned clone of it in `vendor/agent-warden` (git-ignored) as a path
+SENTINEL uses its own pinned clone of it in `vendor/agentwarden` (git-ignored) as a path
 dependency:
 
 ```sh
-git clone https://github.com/wi-abas/agent-warden vendor/agent-warden
-git -C vendor/agent-warden checkout --detach 4783fe5   # the commit SENTINEL was tested with
+git clone https://github.com/wi-abas/AGENTWARDEN vendor/agentwarden
+git -C vendor/agentwarden checkout --detach 13becae   # the commit SENTINEL was tested with
 uv sync
 uv run sentinel --init      # writes policies/sentinel.json (+ its tests) and workspace/
 

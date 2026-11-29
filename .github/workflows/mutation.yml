@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      WARDEN_COMMIT: 4783fe5
+      WARDEN_COMMIT: 13becae
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -24,8 +24,8 @@ jobs:
           python-version: "3.12"
       - name: Get SENTINEL's pinned copy of Warden
         run: |
-          git clone --quiet https://github.com/wi-abas/agent-warden vendor/agent-warden
-          git -C vendor/agent-warden checkout --quiet --detach "$WARDEN_COMMIT"
+          git clone --quiet https://github.com/wi-abas/AGENTWARDEN vendor/agentwarden
+          git -C vendor/agentwarden checkout --quiet --detach "$WARDEN_COMMIT"
       - run: uv sync --locked
       - name: Every mutant must be caught
         run: uv run python scripts/mutation_check.py

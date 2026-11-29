@@ -10,7 +10,7 @@ authors = [
 ]
 requires-python = ">=3.12"
 dependencies = [
-    "agent-warden",
+    "agentwarden",
     "anthropic>=2.14.0",
 ]
 
@@ -53,7 +53,7 @@ skip_covered = true
 fail_under = 95
 
 [tool.uv.sources]
-agent-warden = { path = "vendor/agent-warden", editable = true }
+agentwarden = { path = "vendor/agentwarden", editable = true }
 
 [dependency-groups]
 dev = [
