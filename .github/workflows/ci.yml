@@ -20,7 +20,7 @@ jobs:
     name: check (Python ${{ matrix.python }})
     env:
       # The Warden commit SENTINEL is tested with (README: "SENTINEL's own copy of Warden").
-      WARDEN_COMMIT: 4783fe5
+      WARDEN_COMMIT: 13becae
     steps:
       # Actions are pinned to exact commits (a tag can be moved), the same pins as Warden's CI.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -31,8 +31,8 @@ jobs:
           python-version: ${{ matrix.python }}
       - name: Get SENTINEL's pinned copy of Warden
         run: |
-          git clone --quiet https://github.com/wi-abas/agent-warden vendor/agent-warden
-          git -C vendor/agent-warden checkout --quiet --detach "$WARDEN_COMMIT"
+          git clone --quiet https://github.com/wi-abas/AGENTWARDEN vendor/agentwarden
+          git -C vendor/agentwarden checkout --quiet --detach "$WARDEN_COMMIT"
       - name: Install (exactly the locked versions)
         run: uv sync --locked
       - name: Lint
@@ -49,7 +49,7 @@ jobs:
         run: |
           uv build --out-dir "$RUNNER_TEMP/dist"
           uv venv "$RUNNER_TEMP/pkg"
-          VIRTUAL_ENV="$RUNNER_TEMP/pkg" uv pip install "$RUNNER_TEMP"/dist/*.whl ./vendor/agent-warden
+          VIRTUAL_ENV="$RUNNER_TEMP/pkg" uv pip install "$RUNNER_TEMP"/dist/*.whl ./vendor/agentwarden
           mkdir "$RUNNER_TEMP/project" && cd "$RUNNER_TEMP/project"
           "$RUNNER_TEMP/pkg/bin/sentinel" --version
           "$RUNNER_TEMP/pkg/bin/sentinel" --init

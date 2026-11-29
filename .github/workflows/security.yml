@@ -27,6 +27,6 @@ jobs:
       - name: Export the locked runtime dependencies
         run: >
           uv export --frozen --format requirements-txt --no-hashes --no-dev
-          --no-emit-project --no-emit-package agent-warden > requirements-audit.txt
+          --no-emit-project --no-emit-package agentwarden > requirements-audit.txt
       - name: pip-audit
         run: uvx pip-audit --strict -r requirements-audit.txt
